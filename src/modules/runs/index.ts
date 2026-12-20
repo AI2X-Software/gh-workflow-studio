@@ -17,7 +17,7 @@ import { getLatestRuns, RunsTreeDataProvider, RunTreeItem } from './tree';
 
 export { getLatestRuns };
 
-const LOGS_CHANNEL_NAME = 'GitHub Workflow Studio Logs';
+const LOGS_CHANNEL_NAME = 'Workflow Studio Logs';
 
 interface RunDispatchInitPayload {
   fileName: string;

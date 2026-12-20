@@ -1,6 +1,6 @@
 {
-  "displayName": "GitHub Workflow Studio",
-  "description": "Guided visual GUI for GitHub Actions CI/CD, GitHub Agentic Workflows (gh-aw), runs, secrets, variables, environments, and branch rulesets.",
+  "displayName": "Workflow Studio for GitHub",
+  "description": "CI/CD & Actions visual GUI for GitHub: guided pipelines, Agentic Workflows (gh-aw), runs, secrets, variables, environments, and branch rulesets.",
   "viewContainer.title": "Workflow Studio",
   "view.workflows.name": "Workflows",
   "view.runs.name": "Runs",
@@ -28,7 +28,7 @@
   "command.manageSecrets": "Workflow Studio: Manage Secrets",
   "command.manageRulesets": "Workflow Studio: Manage Rulesets",
   "command.openSettings": "Workflow Studio: Open Repository Settings",
-  "walkthrough.title": "Get Started with GitHub Workflow Studio",
+  "walkthrough.title": "Get Started with Workflow Studio for GitHub",
   "walkthrough.description": "Set up CI/CD pipelines, branch protection, secrets, and AI agentic workflows step by step — without memorizing YAML.",
   "walkthrough.step.installGh.title": "Install GitHub CLI & sign in",
   "walkthrough.step.installGh.description": "Install gh and run gh auth login to connect your repository.",

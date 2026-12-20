@@ -1,6 +1,6 @@
 # Yayınlama Rehberi / Publishing Guide
 
-Bu rehber, **GitHub Workflow Studio** eklentisini **VS Code Marketplace** ve **Open VSX Registry** (Antigravity, Cursor, VSCodium) üzerinde yayınlamak için gereken adımları açıklar.
+Bu rehber, **Workflow Studio for GitHub** eklentisini **VS Code Marketplace** ve **Open VSX Registry** (Antigravity, Cursor, VSCodium) üzerinde yayınlamak için gereken adımları açıklar.
 
 [English Guide](#english-guide)
 

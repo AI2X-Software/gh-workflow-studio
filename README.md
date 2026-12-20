@@ -1,4 +1,4 @@
-# GitHub Workflow Studio
+# Workflow Studio for GitHub
 
 Guided visual GUI inside VS Code for **GitHub Actions CI/CD**, **GitHub Agentic Workflows (`gh-aw`)**, workflow runs & live logs, repository **Secrets / Variables / Environments / Rulesets**, and an integrated overview **Dashboard** — with full **English & Turkish** UI support.
 
@@ -79,7 +79,7 @@ For complete step-by-step instructions on publishing to **VS Code Marketplace**,
 
 ## Türkçe Dokümantasyon
 
-**GitHub Workflow Studio**; VS Code içinde **GitHub Actions CI/CD**, **GitHub Agentic Workflows (`gh-aw`)**, iş akışı çalıştırmaları (Runs) ve canlı günlükler, depo **Secrets / Variables / Environments / Rulesets** yönetimi ve birleşik bir **Dashboard** sunan — tam **Türkçe ve İngilizce** arayüz destekli — rehberli bir görsel eklentidir.
+**Workflow Studio for GitHub**; VS Code içinde **GitHub Actions CI/CD**, **GitHub Agentic Workflows (`gh-aw`)**, iş akışı çalıştırmaları (Runs) ve canlı günlükler, depo **Secrets / Variables / Environments / Rulesets** yönetimi ve birleşik bir **Dashboard** sunan — tam **Türkçe ve İngilizce** arayüz destekli — rehberli bir görsel eklentidir.
 
 ### Özellikler
 
@@ -149,3 +149,11 @@ code --install-extension gh-workflow-studio-0.1.0.vsix
 ### Yayınlama (Publishing)
 
 **VS Code Marketplace**, **Open VSX Registry** (Antigravity, Cursor, VSCodium) ve `.github/workflows/release.yml` ile otomatik etiket tabanlı sürüm yayınlama adımlarının tamamı için [docs/PUBLISHING.md](docs/PUBLISHING.md) rehberine göz atın.
+
+---
+
+### Trademark Disclaimer / Marka Yasal Uyarısı
+
+**English:** *Workflow Studio for GitHub* is an independent open-source project developed by AI2X and is not affiliated with, certified, sponsored, or otherwise endorsed by GitHub, Inc. or Microsoft Corporation. "GitHub" is a registered trademark of GitHub, Inc.
+
+**Türkçe:** *Workflow Studio for GitHub*, AI2X tarafından geliştirilen bağımsız bir açık kaynak projesidir; GitHub, Inc. veya Microsoft Corporation ile resmi bir bağlantısı, ortaklığı ya da onayı yoktur. "GitHub", GitHub, Inc. şirketinin tescilli markasıdır.

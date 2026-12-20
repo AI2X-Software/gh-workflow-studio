@@ -394,7 +394,7 @@ async function handleOpenWizardQuickPick(context: vscode.ExtensionContext): Prom
   ];
 
   const picked = await vscode.window.showQuickPick(items, {
-    title: 'GitHub Workflow Studio Wizard',
+    title: 'Workflow Studio Wizard',
     placeHolder: 'Choose what you want to set up',
   });
 

@@ -1,9 +1,15 @@
 # Changelog
 
-All notable changes to **GitHub Workflow Studio** will be documented in this file.
+All notable changes to **Workflow Studio for GitHub** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.1] - 2026-12-20
+
+### Changed
+- Renamed display title to **Workflow Studio for GitHub** and added an explicit independent-project trademark disclaimer for full brand-policy compliance.
+- Upgraded CI release workflow to Trusted Publishing OIDC (`@vscode/vsce@^4.1.1` with `--oidc`).
 
 ## [0.1.0] - 2026-12-20
 

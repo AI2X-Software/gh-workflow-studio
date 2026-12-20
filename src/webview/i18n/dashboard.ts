@@ -2,7 +2,7 @@ import type { I18nModule } from '../i18n';
 
 const dict: I18nModule = {
   en: {
-    'dashboard.title': 'GitHub Workflow Studio',
+    'dashboard.title': 'Workflow Studio for GitHub',
     'dashboard.subtitleOverview':
       'Guided setup, repository health, workflows, and recent runs',
     'dashboard.subtitleUpdated': 'Last updated: {time}',
@@ -132,7 +132,7 @@ const dict: I18nModule = {
     'dashboard.runs.badge.unknown': 'unknown',
   },
   tr: {
-    'dashboard.title': 'GitHub Workflow Studio',
+    'dashboard.title': 'Workflow Studio for GitHub',
     'dashboard.subtitleOverview':
       'Rehberli kurulum, depo durumu, iş akışları ve son çalıştırmalar',
     'dashboard.subtitleUpdated': 'Son güncelleme: {time}',
