@@ -2,15 +2,42 @@
   "name": "gh-workflow-studio",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "local-dev",
+  "icon": "resources/icon.png",
   "license": "MIT",
+  "galleryBanner": {
+    "color": "#1D4ED8",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/gh-workflow-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/OWNER/gh-workflow-studio/issues"
+  },
+  "homepage": "https://github.com/OWNER/gh-workflow-studio#readme",
+  "keywords": [
+    "github actions",
+    "ci",
+    "cd",
+    "workflow",
+    "yaml",
+    "gh-aw",
+    "agentic",
+    "devops",
+    "pipeline",
+    "rulesets",
+    "secrets"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
-    "Other",
-    "SCM Providers"
+    "SCM Providers",
+    "Visualization",
+    "Other"
   ],
   "activationEvents": [
     "workspaceContains:.github/workflows",
@@ -57,6 +84,78 @@
       {
         "view": "workflowStudio.workflows",
         "contents": "%welcome.workflows%"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "workflowStudio.gettingStarted",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
+        "steps": [
+          {
+            "id": "installGh",
+            "title": "%walkthrough.step.installGh.title%",
+            "description": "%walkthrough.step.installGh.description%",
+            "media": {
+              "markdown": "resources/walkthrough/install-gh.md"
+            }
+          },
+          {
+            "id": "createCI",
+            "title": "%walkthrough.step.createCI.title%",
+            "description": "%walkthrough.step.createCI.description%",
+            "media": {
+              "markdown": "resources/walkthrough/create-ci.md"
+            },
+            "completionEvents": [
+              "onCommand:workflowStudio.wizardCI"
+            ]
+          },
+          {
+            "id": "createCD",
+            "title": "%walkthrough.step.createCD.title%",
+            "description": "%walkthrough.step.createCD.description%",
+            "media": {
+              "markdown": "resources/walkthrough/create-cd.md"
+            },
+            "completionEvents": [
+              "onCommand:workflowStudio.wizardCD"
+            ]
+          },
+          {
+            "id": "protectBranch",
+            "title": "%walkthrough.step.protectBranch.title%",
+            "description": "%walkthrough.step.protectBranch.description%",
+            "media": {
+              "markdown": "resources/walkthrough/protect-branch.md"
+            },
+            "completionEvents": [
+              "onCommand:workflowStudio.wizardProtection"
+            ]
+          },
+          {
+            "id": "addSecrets",
+            "title": "%walkthrough.step.addSecrets.title%",
+            "description": "%walkthrough.step.addSecrets.description%",
+            "media": {
+              "markdown": "resources/walkthrough/add-secrets.md"
+            },
+            "completionEvents": [
+              "onCommand:workflowStudio.manageSecrets"
+            ]
+          },
+          {
+            "id": "agentic",
+            "title": "%walkthrough.step.agentic.title%",
+            "description": "%walkthrough.step.agentic.description%",
+            "media": {
+              "markdown": "resources/walkthrough/agentic.md"
+            },
+            "completionEvents": [
+              "onCommand:workflowStudio.wizardAgentic"
+            ]
+          }
+        ]
       }
     ],
     "commands": [

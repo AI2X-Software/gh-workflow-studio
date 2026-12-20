@@ -2,8 +2,11 @@ node_modules/
 src/
 test/
 samples/
+docs/
+scripts/
 esbuild.mjs
 tsconfig.json
 vitest.config.ts
 .gitignore
-*.map
+.github/
+**/*.map

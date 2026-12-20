@@ -27,5 +27,19 @@
   "command.agenticLogs": "Workflow Studio: Agentic Logs & Audit",
   "command.manageSecrets": "Workflow Studio: Manage Secrets",
   "command.manageRulesets": "Workflow Studio: Manage Rulesets",
-  "command.openSettings": "Workflow Studio: Open Repository Settings"
+  "command.openSettings": "Workflow Studio: Open Repository Settings",
+  "walkthrough.title": "Get Started with GitHub Workflow Studio",
+  "walkthrough.description": "Set up CI/CD pipelines, branch protection, secrets, and AI agentic workflows step by step — without memorizing YAML.",
+  "walkthrough.step.installGh.title": "Install GitHub CLI & sign in",
+  "walkthrough.step.installGh.description": "Install gh and run gh auth login to connect your repository.",
+  "walkthrough.step.createCI.title": "Create a CI pipeline",
+  "walkthrough.step.createCI.description": "Auto-detect your project and build automated checks step by step.",
+  "walkthrough.step.createCD.title": "Create a CD pipeline",
+  "walkthrough.step.createCD.description": "Set up automated deployments to GitHub Pages, Docker, AWS, Azure, Vercel, Netlify, or SSH.",
+  "walkthrough.step.protectBranch.title": "Protect your main branch",
+  "walkthrough.step.protectBranch.description": "Apply Solo, Team, or Strict safety rules in one click.",
+  "walkthrough.step.addSecrets.title": "Add encrypted secrets",
+  "walkthrough.step.addSecrets.description": "Store API keys and deploy tokens securely via stdin.",
+  "walkthrough.step.agentic.title": "Try an AI agentic workflow",
+  "walkthrough.step.agentic.description": "Add a gh-aw Markdown workflow for issue triage, PR review, or daily digests."
 }

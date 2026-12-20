@@ -18,6 +18,7 @@ export interface RunStats {
 export interface DashboardState {
   toolStatus: ToolStatus;
   workflowStats: WorkflowStats;
+  workflows?: WorkflowFile[];
   runStats: RunStats;
   runs: WorkflowRun[];
   runsMessage?: string;

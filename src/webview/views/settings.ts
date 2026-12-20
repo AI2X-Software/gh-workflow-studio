@@ -10,7 +10,10 @@ import type {
   SettingsStatePayload,
   SettingsTab,
 } from '../../modules/settings/protocol';
+import { t } from '../i18n';
 import type { VsCodeApi } from '../main';
+
+type RulesetPresetId = 'solo' | 'team' | 'strict';
 
 interface RulesetDraft {
   id?: number;
@@ -26,9 +29,43 @@ interface RulesetDraft {
   raw?: Record<string, unknown>;
 }
 
+interface RulesetPreset {
+  id: RulesetPresetId;
+  defaultName: string;
+  requiredReviewCount: number;
+  blockForcePush: boolean;
+  requireLinearHistory: boolean;
+}
+
+const RULESET_PRESETS: RulesetPreset[] = [
+  {
+    id: 'solo',
+    defaultName: 'Protect main',
+    requiredReviewCount: 0,
+    blockForcePush: true,
+    requireLinearHistory: false,
+  },
+  {
+    id: 'team',
+    defaultName: 'Protect main (Team)',
+    requiredReviewCount: 1,
+    blockForcePush: true,
+    requireLinearHistory: false,
+  },
+  {
+    id: 'strict',
+    defaultName: 'Protect main (Strict)',
+    requiredReviewCount: 2,
+    blockForcePush: true,
+    requireLinearHistory: true,
+  },
+];
+
+const PRESET_DEFAULT_NAMES = new Set(RULESET_PRESETS.map((p) => p.defaultName));
+
 function emptyRulesetDraft(): RulesetDraft {
   return {
-    name: '',
+    name: 'Protect main',
     target: 'branch',
     enforcement: 'active',
     branchesText: 'refs/heads/main',
@@ -56,6 +93,21 @@ function rulesetToDraft(item: RulesetItem): RulesetDraft {
   };
 }
 
+function detectMatchingPreset(draft: RulesetDraft): RulesetPresetId | null {
+  for (const preset of RULESET_PRESETS) {
+    if (
+      draft.target === 'branch' &&
+      draft.enforcement === 'active' &&
+      draft.requiredReviewCount === preset.requiredReviewCount &&
+      draft.blockForcePush === preset.blockForcePush &&
+      draft.requireLinearHistory === preset.requireLinearHistory
+    ) {
+      return preset.id;
+    }
+  }
+  return null;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   opts?: { className?: string; text?: string }
@@ -68,6 +120,47 @@ function el<K extends keyof HTMLElementTagNameMap>(
     node.textContent = opts.text;
   }
   return node;
+}
+
+function makeInfoBox(title: string, body: string): HTMLElement {
+  const box = el('div', { className: 'info-box' });
+  const heading = el('strong', { text: title });
+  heading.style.display = 'block';
+  heading.style.marginBottom = '4px';
+  const p = el('div', { className: 'muted', text: body });
+  box.append(heading, p);
+  return box;
+}
+
+function makeFieldLabel(
+  labelText: string,
+  tooltipText: string,
+  htmlFor?: string
+): HTMLLabelElement {
+  const label = el('label');
+  if (htmlFor) {
+    label.htmlFor = htmlFor;
+  }
+  label.append(document.createTextNode(labelText));
+  const tip = el('span', { className: 'tip-icon', text: 'ⓘ' });
+  tip.title = tooltipText;
+  tip.setAttribute('aria-label', tooltipText);
+  label.appendChild(tip);
+  return label;
+}
+
+function makeHelper(text: string): HTMLElement {
+  return el('span', { className: 'helper', text });
+}
+
+function focusElement(id: string): void {
+  queueMicrotask(() => {
+    const target = document.getElementById(id) as HTMLElement | null;
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.focus();
+    }
+  });
 }
 
 function formatDate(iso: string): string {
@@ -99,6 +192,8 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
   let feedback: { ok: boolean; message: string } | null = null;
   let confirmDeleteKey: string | null = null;
   let focusSecretValueOnRender = false;
+  let rulesetCustomizeOpen = false;
+  let selectedPreset: RulesetPresetId | null = 'solo';
 
   // Drafts (never store secret values in state)
   let secretNameDraft = '';
@@ -112,9 +207,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     vscode.postMessage({ type, payload });
   }
 
-  function makeScopeOptions(selectedScope: string): HTMLSelectElement {
+  function makeScopeOptions(selectedScope: string, id: string): HTMLSelectElement {
     const select = el('select');
-    const repoOpt = el('option', { text: 'Repository (repo)' });
+    select.id = id;
+    const repoOpt = el('option', { text: t('settings.scope.repo') });
     repoOpt.value = 'repo';
     if (selectedScope === 'repo') {
       repoOpt.selected = true;
@@ -122,7 +218,9 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     select.appendChild(repoOpt);
 
     for (const env of state.environments) {
-      const opt = el('option', { text: `Environment: ${env.name}` });
+      const opt = el('option', {
+        text: t('settings.scope.env', { name: env.name }),
+      });
       opt.value = env.name;
       if (selectedScope === env.name) {
         opt.selected = true;
@@ -132,13 +230,13 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     return select;
   }
 
-  function renderDeleteAction(
-    key: string,
-    onConfirm: () => void
-  ): HTMLElement {
+  function renderDeleteAction(key: string, onConfirm: () => void): HTMLElement {
     if (confirmDeleteKey === key) {
       const wrap = el('div', { className: 'row' });
-      const confirmBtn = el('button', { className: 'danger', text: 'Confirm' });
+      const confirmBtn = el('button', {
+        className: 'danger',
+        text: t('settings.confirm'),
+      });
       confirmBtn.type = 'button';
       confirmBtn.disabled = busy;
       confirmBtn.addEventListener('click', () => {
@@ -146,7 +244,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         onConfirm();
       });
 
-      const cancelBtn = el('button', { className: 'secondary', text: 'Cancel' });
+      const cancelBtn = el('button', {
+        className: 'secondary',
+        text: t('common.cancel'),
+      });
       cancelBtn.type = 'button';
       cancelBtn.disabled = busy;
       cancelBtn.addEventListener('click', () => {
@@ -158,7 +259,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       return wrap;
     }
 
-    const delBtn = el('button', { className: 'danger', text: 'Delete' });
+    const delBtn = el('button', {
+      className: 'danger',
+      text: t('common.delete'),
+    });
     delBtn.type = 'button';
     delBtn.disabled = busy;
     delBtn.addEventListener('click', () => {
@@ -168,18 +272,67 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     return delBtn;
   }
 
+  function renderEmptyState(
+    title: string,
+    body: string,
+    ctaLabel: string,
+    onCta: () => void
+  ): HTMLElement {
+    const wrap = el('div', { className: 'info-box' });
+    wrap.style.marginBottom = '0';
+    const strong = el('strong', { text: title });
+    strong.style.display = 'block';
+    strong.style.marginBottom = '4px';
+    const desc = el('p', { className: 'muted', text: body });
+    desc.style.margin = '0 0 10px 0';
+    const ctaBtn = el('button', { className: 'secondary', text: ctaLabel });
+    ctaBtn.type = 'button';
+    ctaBtn.disabled = busy;
+    ctaBtn.addEventListener('click', onCta);
+    wrap.append(strong, desc, ctaBtn);
+    return wrap;
+  }
+
+  function applyPreset(preset: RulesetPreset): void {
+    selectedPreset = preset.id;
+    const currentName = rulesetDraft.name.trim();
+    if (!currentName || PRESET_DEFAULT_NAMES.has(currentName)) {
+      rulesetDraft.name = preset.defaultName;
+    }
+    rulesetDraft.target = 'branch';
+    rulesetDraft.enforcement = 'active';
+    if (!rulesetDraft.branchesText.trim()) {
+      rulesetDraft.branchesText = 'refs/heads/main';
+    }
+    rulesetDraft.requiredReviewCount = preset.requiredReviewCount;
+    rulesetDraft.blockForcePush = preset.blockForcePush;
+    rulesetDraft.requireLinearHistory = preset.requireLinearHistory;
+  }
+
   function renderSecretsTab(container: HTMLElement): void {
+    container.appendChild(
+      makeInfoBox(t('settings.secrets.introTitle'), t('settings.secrets.introBody'))
+    );
+
     if (state.sectionErrors?.secrets) {
-      container.appendChild(el('div', { className: 'banner error', text: state.sectionErrors.secrets }));
+      container.appendChild(
+        el('div', { className: 'banner error', text: state.sectionErrors.secrets })
+      );
     }
 
     const scopeCard = el('div', { className: 'card' });
     const scopeRow = el('div', { className: 'row space-between' });
     const scopeLeft = el('div', { className: 'field' });
-    scopeLeft.style.minWidth = '240px';
+    scopeLeft.style.minWidth = '260px';
     scopeLeft.style.marginBottom = '0';
-    scopeLeft.appendChild(el('label', { text: 'Secret Scope' }));
-    const scopeSelect = makeScopeOptions(state.secretScope);
+    scopeLeft.appendChild(
+      makeFieldLabel(
+        t('settings.secrets.scopeLabel'),
+        t('settings.secrets.scopeTip'),
+        'secret-scope-select'
+      )
+    );
+    const scopeSelect = makeScopeOptions(state.secretScope, 'secret-scope-select');
     scopeSelect.disabled = busy;
     scopeSelect.addEventListener('change', () => {
       confirmDeleteKey = null;
@@ -189,12 +342,15 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       render();
       post('changeSecretScope', { scope: scopeSelect.value });
     });
-    scopeLeft.appendChild(scopeSelect);
+    scopeLeft.append(scopeSelect, makeHelper(t('settings.secrets.scopeHelper')));
     scopeRow.appendChild(scopeLeft);
     scopeRow.appendChild(
       el('span', {
         className: 'muted',
-        text: `${state.secrets.length} secret(s) in ${state.secretScope}`,
+        text: t('settings.secrets.count', {
+          count: state.secrets.length,
+          scope: state.secretScope,
+        }),
       })
     );
     scopeCard.appendChild(scopeRow);
@@ -202,11 +358,11 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
 
     // Add / Update Secret form
     const formCard = el('div', { className: 'card' });
-    formCard.appendChild(el('h2', { text: 'Add or Update Secret' }));
+    formCard.appendChild(el('h2', { text: t('settings.secrets.formTitle') }));
     formCard.appendChild(
       el('p', {
         className: 'muted',
-        text: 'Secret values are transmitted via stdin to GitHub CLI and never stored or displayed.',
+        text: t('settings.secrets.securityNote'),
       })
     );
 
@@ -214,34 +370,48 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     const grid = el('div', { className: 'grid-2' });
 
     const nameField = el('div', { className: 'field' });
-    const nameLabel = el('label', { text: 'Secret Name' });
-    nameLabel.htmlFor = 'secret-name-input';
+    const nameLabel = makeFieldLabel(
+      t('settings.secrets.nameLabel'),
+      t('settings.secrets.nameTip'),
+      'secret-name-input'
+    );
     const nameInput = el('input');
     nameInput.id = 'secret-name-input';
     nameInput.type = 'text';
     nameInput.required = true;
-    nameInput.placeholder = 'e.g. DEPLOY_TOKEN';
+    nameInput.placeholder = t('settings.secrets.namePlaceholder');
     nameInput.value = secretNameDraft;
     nameInput.addEventListener('input', () => {
       secretNameDraft = nameInput.value;
     });
-    nameField.append(nameLabel, nameInput);
+    nameField.append(
+      nameLabel,
+      nameInput,
+      makeHelper(t('settings.secrets.nameHelper'))
+    );
 
     const valField = el('div', { className: 'field' });
-    const valLabel = el('label', { text: 'Secret Value' });
-    valLabel.htmlFor = 'secret-value-input';
+    const valLabel = makeFieldLabel(
+      t('settings.secrets.valueLabel'),
+      t('settings.secrets.valueTip'),
+      'secret-value-input'
+    );
     const valInput = el('input');
     valInput.id = 'secret-value-input';
     valInput.type = 'password';
     valInput.required = true;
     valInput.autocomplete = 'new-password';
-    valInput.placeholder = 'Enter secret value';
-    valField.append(valLabel, valInput);
+    valInput.placeholder = t('settings.secrets.valuePlaceholder');
+    valField.append(
+      valLabel,
+      valInput,
+      makeHelper(t('settings.secrets.valueHelper'))
+    );
 
     grid.append(nameField, valField);
     form.appendChild(grid);
 
-    const submitBtn = el('button', { text: 'Save Secret' });
+    const submitBtn = el('button', { text: t('settings.secrets.saveBtn') });
     submitBtn.type = 'submit';
     submitBtn.disabled = busy;
     form.appendChild(submitBtn);
@@ -250,10 +420,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       e.preventDefault();
       const name = nameInput.value.trim();
       const value = valInput.value;
-      // Clear password field immediately on submit
+      // Security: clear password field immediately on submit and never store value
       valInput.value = '';
       if (!name || !value) {
-        feedback = { ok: false, message: 'Both secret name and secret value are required.' };
+        feedback = { ok: false, message: t('settings.secrets.requiredError') };
         render();
         return;
       }
@@ -269,20 +439,32 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
 
     if (focusSecretValueOnRender) {
       focusSecretValueOnRender = false;
-      queueMicrotask(() => valInput.focus());
+      focusElement('secret-value-input');
     }
 
     // Secrets table
     const listCard = el('div', { className: 'card' });
-    listCard.appendChild(el('h2', { text: 'Configured Secrets' }));
+    listCard.appendChild(el('h2', { text: t('settings.secrets.listTitle') }));
 
     if (state.secrets.length === 0) {
-      listCard.appendChild(el('p', { className: 'muted', text: 'No secrets found in this scope.' }));
+      listCard.appendChild(
+        renderEmptyState(
+          t('settings.secrets.emptyTitle'),
+          t('settings.secrets.emptyBody'),
+          t('settings.secrets.emptyCta'),
+          () => focusElement('secret-name-input')
+        )
+      );
     } else {
       const table = el('table');
       const thead = el('thead');
       const headRow = el('tr');
-      for (const h of ['Name', 'Scope', 'Updated', 'Actions']) {
+      for (const h of [
+        t('settings.secrets.colName'),
+        t('settings.secrets.colScope'),
+        t('settings.secrets.colUpdated'),
+        t('settings.secrets.colActions'),
+      ]) {
         headRow.appendChild(el('th', { text: h }));
       }
       thead.appendChild(headRow);
@@ -299,7 +481,9 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         scopeTd.appendChild(el('span', { className: 'badge', text: item.scope }));
         tr.appendChild(scopeTd);
 
-        tr.appendChild(el('td', { className: 'muted', text: formatDate(item.updatedAt) }));
+        tr.appendChild(
+          el('td', { className: 'muted', text: formatDate(item.updatedAt) })
+        );
 
         const actionTd = el('td');
         actionTd.appendChild(
@@ -321,17 +505,35 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
   }
 
   function renderVariablesTab(container: HTMLElement): void {
+    container.appendChild(
+      makeInfoBox(
+        t('settings.variables.introTitle'),
+        t('settings.variables.introBody')
+      )
+    );
+
     if (state.sectionErrors?.variables) {
-      container.appendChild(el('div', { className: 'banner error', text: state.sectionErrors.variables }));
+      container.appendChild(
+        el('div', {
+          className: 'banner error',
+          text: state.sectionErrors.variables,
+        })
+      );
     }
 
     const scopeCard = el('div', { className: 'card' });
     const scopeRow = el('div', { className: 'row space-between' });
     const scopeLeft = el('div', { className: 'field' });
-    scopeLeft.style.minWidth = '240px';
+    scopeLeft.style.minWidth = '260px';
     scopeLeft.style.marginBottom = '0';
-    scopeLeft.appendChild(el('label', { text: 'Variable Scope' }));
-    const scopeSelect = makeScopeOptions(state.variableScope);
+    scopeLeft.appendChild(
+      makeFieldLabel(
+        t('settings.variables.scopeLabel'),
+        t('settings.variables.scopeTip'),
+        'var-scope-select'
+      )
+    );
+    const scopeSelect = makeScopeOptions(state.variableScope, 'var-scope-select');
     scopeSelect.disabled = busy;
     scopeSelect.addEventListener('change', () => {
       confirmDeleteKey = null;
@@ -341,12 +543,15 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       render();
       post('changeVariableScope', { scope: scopeSelect.value });
     });
-    scopeLeft.appendChild(scopeSelect);
+    scopeLeft.append(scopeSelect, makeHelper(t('settings.variables.scopeHelper')));
     scopeRow.appendChild(scopeLeft);
     scopeRow.appendChild(
       el('span', {
         className: 'muted',
-        text: `${state.variables.length} variable(s) in ${state.variableScope}`,
+        text: t('settings.variables.count', {
+          count: state.variables.length,
+          scope: state.variableScope,
+        }),
       })
     );
     scopeCard.appendChild(scopeRow);
@@ -354,41 +559,55 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
 
     // Add / Update Variable form
     const formCard = el('div', { className: 'card' });
-    formCard.appendChild(el('h2', { text: 'Add or Update Variable' }));
+    formCard.appendChild(el('h2', { text: t('settings.variables.formTitle') }));
     const form = el('form');
     const grid = el('div', { className: 'grid-2' });
 
     const nameField = el('div', { className: 'field' });
-    const nameLabel = el('label', { text: 'Variable Name' });
-    nameLabel.htmlFor = 'var-name-input';
+    const nameLabel = makeFieldLabel(
+      t('settings.variables.nameLabel'),
+      t('settings.variables.nameTip'),
+      'var-name-input'
+    );
     const nameInput = el('input');
     nameInput.id = 'var-name-input';
     nameInput.type = 'text';
     nameInput.required = true;
-    nameInput.placeholder = 'e.g. NODE_ENV';
+    nameInput.placeholder = t('settings.variables.namePlaceholder');
     nameInput.value = variableNameDraft;
     nameInput.addEventListener('input', () => {
       variableNameDraft = nameInput.value;
     });
-    nameField.append(nameLabel, nameInput);
+    nameField.append(
+      nameLabel,
+      nameInput,
+      makeHelper(t('settings.variables.nameHelper'))
+    );
 
     const valField = el('div', { className: 'field' });
-    const valLabel = el('label', { text: 'Value' });
-    valLabel.htmlFor = 'var-value-input';
+    const valLabel = makeFieldLabel(
+      t('settings.variables.valueLabel'),
+      t('settings.variables.valueTip'),
+      'var-value-input'
+    );
     const valInput = el('input');
     valInput.id = 'var-value-input';
     valInput.type = 'text';
-    valInput.placeholder = 'Enter variable value';
+    valInput.placeholder = t('settings.variables.valuePlaceholder');
     valInput.value = variableValueDraft;
     valInput.addEventListener('input', () => {
       variableValueDraft = valInput.value;
     });
-    valField.append(valLabel, valInput);
+    valField.append(
+      valLabel,
+      valInput,
+      makeHelper(t('settings.variables.valueHelper'))
+    );
 
     grid.append(nameField, valField);
     form.appendChild(grid);
 
-    const submitBtn = el('button', { text: 'Save Variable' });
+    const submitBtn = el('button', { text: t('settings.variables.saveBtn') });
     submitBtn.type = 'submit';
     submitBtn.disabled = busy;
     form.appendChild(submitBtn);
@@ -398,7 +617,7 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       const name = nameInput.value.trim();
       const value = valInput.value;
       if (!name) {
-        feedback = { ok: false, message: 'Variable name is required.' };
+        feedback = { ok: false, message: t('settings.variables.requiredError') };
         render();
         return;
       }
@@ -415,15 +634,28 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
 
     // Variables table
     const listCard = el('div', { className: 'card' });
-    listCard.appendChild(el('h2', { text: 'Configured Variables' }));
+    listCard.appendChild(el('h2', { text: t('settings.variables.listTitle') }));
 
     if (state.variables.length === 0) {
-      listCard.appendChild(el('p', { className: 'muted', text: 'No variables found in this scope.' }));
+      listCard.appendChild(
+        renderEmptyState(
+          t('settings.variables.emptyTitle'),
+          t('settings.variables.emptyBody'),
+          t('settings.variables.emptyCta'),
+          () => focusElement('var-name-input')
+        )
+      );
     } else {
       const table = el('table');
       const thead = el('thead');
       const headRow = el('tr');
-      for (const h of ['Name', 'Value', 'Scope', 'Updated', 'Actions']) {
+      for (const h of [
+        t('settings.variables.colName'),
+        t('settings.variables.colValue'),
+        t('settings.variables.colScope'),
+        t('settings.variables.colUpdated'),
+        t('settings.variables.colActions'),
+      ]) {
         headRow.appendChild(el('th', { text: h }));
       }
       thead.appendChild(headRow);
@@ -442,17 +674,23 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         scopeTd.appendChild(el('span', { className: 'badge', text: item.scope }));
         tr.appendChild(scopeTd);
 
-        tr.appendChild(el('td', { className: 'muted', text: formatDate(item.updatedAt) }));
+        tr.appendChild(
+          el('td', { className: 'muted', text: formatDate(item.updatedAt) })
+        );
 
         const actionTd = el('td');
         const actionRow = el('div', { className: 'row' });
-        const editBtn = el('button', { className: 'secondary', text: 'Edit' });
+        const editBtn = el('button', {
+          className: 'secondary',
+          text: t('common.edit'),
+        });
         editBtn.type = 'button';
         editBtn.disabled = busy;
         editBtn.addEventListener('click', () => {
           variableNameDraft = item.name;
           variableValueDraft = item.value;
           render();
+          focusElement('var-value-input');
         });
 
         actionRow.append(
@@ -476,32 +714,56 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
   }
 
   function renderEnvironmentsTab(container: HTMLElement): void {
+    container.appendChild(
+      makeInfoBox(
+        t('settings.environments.introTitle'),
+        t('settings.environments.introBody')
+      )
+    );
+
     if (state.sectionErrors?.environments) {
-      container.appendChild(el('div', { className: 'banner error', text: state.sectionErrors.environments }));
+      container.appendChild(
+        el('div', {
+          className: 'banner error',
+          text: state.sectionErrors.environments,
+        })
+      );
     }
 
     const formCard = el('div', { className: 'card' });
-    formCard.appendChild(el('h2', { text: 'Create or Update Environment' }));
+    formCard.appendChild(
+      el('h2', { text: t('settings.environments.formTitle') })
+    );
     const form = el('form');
     const grid = el('div', { className: 'grid-2' });
 
     const nameField = el('div', { className: 'field' });
-    const nameLabel = el('label', { text: 'Environment Name' });
-    nameLabel.htmlFor = 'env-name-input';
+    const nameLabel = makeFieldLabel(
+      t('settings.environments.nameLabel'),
+      t('settings.environments.nameTip'),
+      'env-name-input'
+    );
     const nameInput = el('input');
     nameInput.id = 'env-name-input';
     nameInput.type = 'text';
     nameInput.required = true;
-    nameInput.placeholder = 'e.g. production';
+    nameInput.placeholder = t('settings.environments.namePlaceholder');
     nameInput.value = envNameDraft;
     nameInput.addEventListener('input', () => {
       envNameDraft = nameInput.value;
     });
-    nameField.append(nameLabel, nameInput);
+    nameField.append(
+      nameLabel,
+      nameInput,
+      makeHelper(t('settings.environments.nameHelper'))
+    );
 
     const waitField = el('div', { className: 'field' });
-    const waitLabel = el('label', { text: 'Wait Timer (minutes, optional)' });
-    waitLabel.htmlFor = 'env-wait-input';
+    const waitLabel = makeFieldLabel(
+      t('settings.environments.waitLabel'),
+      t('settings.environments.waitTip'),
+      'env-wait-input'
+    );
     const waitInput = el('input');
     waitInput.id = 'env-wait-input';
     waitInput.type = 'number';
@@ -512,12 +774,18 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     waitInput.addEventListener('input', () => {
       envWaitTimerDraft = waitInput.value;
     });
-    waitField.append(waitLabel, waitInput);
+    waitField.append(
+      waitLabel,
+      waitInput,
+      makeHelper(t('settings.environments.waitHelper'))
+    );
 
     grid.append(nameField, waitField);
     form.appendChild(grid);
 
-    const submitBtn = el('button', { text: 'Create Environment' });
+    const submitBtn = el('button', {
+      text: t('settings.environments.createBtn'),
+    });
     submitBtn.type = 'submit';
     submitBtn.disabled = busy;
     form.appendChild(submitBtn);
@@ -526,14 +794,20 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       e.preventDefault();
       const name = nameInput.value.trim();
       if (!name) {
-        feedback = { ok: false, message: 'Environment name is required.' };
+        feedback = {
+          ok: false,
+          message: t('settings.environments.requiredError'),
+        };
         render();
         return;
       }
       const rawWait = waitInput.value.trim();
       const waitTimer = rawWait ? Number(rawWait) : undefined;
-      if (waitTimer !== undefined && (!Number.isFinite(waitTimer) || waitTimer < 0)) {
-        feedback = { ok: false, message: 'Wait timer must be a non-negative number of minutes.' };
+      if (
+        waitTimer !== undefined &&
+        (!Number.isFinite(waitTimer) || waitTimer < 0)
+      ) {
+        feedback = { ok: false, message: t('settings.environments.waitError') };
         render();
         return;
       }
@@ -550,15 +824,30 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
 
     // Environments table
     const listCard = el('div', { className: 'card' });
-    listCard.appendChild(el('h2', { text: 'Environments' }));
+    listCard.appendChild(
+      el('h2', { text: t('settings.environments.listTitle') })
+    );
 
     if (state.environments.length === 0) {
-      listCard.appendChild(el('p', { className: 'muted', text: 'No environments configured.' }));
+      listCard.appendChild(
+        renderEmptyState(
+          t('settings.environments.emptyTitle'),
+          t('settings.environments.emptyBody'),
+          t('settings.environments.emptyCta'),
+          () => focusElement('env-name-input')
+        )
+      );
     } else {
       const table = el('table');
       const thead = el('thead');
       const headRow = el('tr');
-      for (const h of ['Name', 'Wait Timer', 'Reviewers', 'Protected Branches', 'Quick Actions']) {
+      for (const h of [
+        t('settings.environments.colName'),
+        t('settings.environments.colWait'),
+        t('settings.environments.colReviewers'),
+        t('settings.environments.colProtected'),
+        t('settings.environments.colActions'),
+      ]) {
         headRow.appendChild(el('th', { text: h }));
       }
       thead.appendChild(headRow);
@@ -572,18 +861,35 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         tr.appendChild(nameTd);
 
         tr.appendChild(
-          el('td', { text: env.waitTimer !== undefined ? `${env.waitTimer} min` : '—' })
+          el('td', {
+            text:
+              env.waitTimer !== undefined
+                ? t('settings.environments.waitMinutes', { min: env.waitTimer })
+                : '—',
+          })
         );
         tr.appendChild(
-          el('td', { text: env.reviewersCount !== undefined ? String(env.reviewersCount) : '0' })
+          el('td', {
+            text:
+              env.reviewersCount !== undefined
+                ? String(env.reviewersCount)
+                : '0',
+          })
         );
         tr.appendChild(
-          el('td', { text: env.protectedBranches ? 'Yes' : 'No' })
+          el('td', {
+            text: env.protectedBranches
+              ? t('settings.environments.yes')
+              : t('settings.environments.no'),
+          })
         );
 
         const actionsTd = el('td');
         const btnRow = el('div', { className: 'row' });
-        const secretsBtn = el('button', { className: 'secondary', text: 'Secrets' });
+        const secretsBtn = el('button', {
+          className: 'secondary',
+          text: t('settings.environments.secretsBtn'),
+        });
         secretsBtn.type = 'button';
         secretsBtn.disabled = busy;
         secretsBtn.addEventListener('click', () => {
@@ -594,7 +900,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
           post('changeSecretScope', { scope: env.name });
         });
 
-        const varsBtn = el('button', { className: 'secondary', text: 'Variables' });
+        const varsBtn = el('button', {
+          className: 'secondary',
+          text: t('settings.environments.variablesBtn'),
+        });
         varsBtn.type = 'button';
         varsBtn.disabled = busy;
         varsBtn.addEventListener('click', () => {
@@ -618,32 +927,69 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
   }
 
   function renderRulesetsTab(container: HTMLElement): void {
+    container.appendChild(
+      makeInfoBox(
+        t('settings.rulesets.introTitle'),
+        t('settings.rulesets.introBody')
+      )
+    );
+
     if (state.sectionErrors?.rulesets) {
-      container.appendChild(el('div', { className: 'banner error', text: state.sectionErrors.rulesets }));
+      container.appendChild(
+        el('div', {
+          className: 'banner error',
+          text: state.sectionErrors.rulesets,
+        })
+      );
     }
 
     // Existing rulesets list
     const listCard = el('div', { className: 'card' });
     const listHeader = el('div', { className: 'row space-between' });
     listHeader.style.marginBottom = '10px';
-    listHeader.appendChild(el('h2', { text: 'Repository Rulesets' }));
-    const newBtn = el('button', { className: 'secondary', text: 'New Ruleset' });
+    listHeader.appendChild(el('h2', { text: t('settings.rulesets.listTitle') }));
+    const newBtn = el('button', {
+      className: 'secondary',
+      text: t('settings.rulesets.newBtn'),
+    });
     newBtn.type = 'button';
     newBtn.disabled = busy;
     newBtn.addEventListener('click', () => {
       rulesetDraft = emptyRulesetDraft();
+      selectedPreset = 'solo';
+      rulesetCustomizeOpen = false;
       render();
+      focusElement('ruleset-name-input');
     });
     listHeader.appendChild(newBtn);
     listCard.appendChild(listHeader);
 
     if (state.rulesets.length === 0) {
-      listCard.appendChild(el('p', { className: 'muted', text: 'No rulesets configured.' }));
+      listCard.appendChild(
+        renderEmptyState(
+          t('settings.rulesets.emptyTitle'),
+          t('settings.rulesets.emptyBody'),
+          t('settings.rulesets.emptyCta'),
+          () => {
+            rulesetDraft = emptyRulesetDraft();
+            applyPreset(RULESET_PRESETS[0]);
+            rulesetCustomizeOpen = false;
+            render();
+            focusElement('ruleset-name-input');
+          }
+        )
+      );
     } else {
       const table = el('table');
       const thead = el('thead');
       const headRow = el('tr');
-      for (const h of ['Name', 'Target', 'Enforcement', 'Branches', 'Actions']) {
+      for (const h of [
+        t('settings.rulesets.colName'),
+        t('settings.rulesets.colTarget'),
+        t('settings.rulesets.colMode'),
+        t('settings.rulesets.colBranches'),
+        t('settings.rulesets.colActions'),
+      ]) {
         headRow.appendChild(el('th', { text: h }));
       }
       thead.appendChild(headRow);
@@ -655,7 +1001,12 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         tr.appendChild(el('td', { text: rs.name }));
 
         const targetTd = el('td');
-        targetTd.appendChild(el('span', { className: 'badge', text: rs.target }));
+        targetTd.appendChild(
+          el('span', {
+            className: 'badge',
+            text: t(`settings.rulesets.target.${rs.target}`),
+          })
+        );
         tr.appendChild(targetTd);
 
         const enfTd = el('td');
@@ -665,7 +1016,12 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
             : rs.enforcement === 'evaluate'
               ? 'badge warn'
               : 'badge';
-        enfTd.appendChild(el('span', { className: enfClass, text: rs.enforcement }));
+        enfTd.appendChild(
+          el('span', {
+            className: enfClass,
+            text: t(`settings.rulesets.mode.${rs.enforcement}`),
+          })
+        );
         tr.appendChild(enfTd);
 
         tr.appendChild(
@@ -677,7 +1033,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
 
         const actionTd = el('td');
         const actionRow = el('div', { className: 'row' });
-        const editBtn = el('button', { className: 'secondary', text: 'Edit' });
+        const editBtn = el('button', {
+          className: 'secondary',
+          text: t('common.edit'),
+        });
         editBtn.type = 'button';
         editBtn.disabled = busy;
         editBtn.addEventListener('click', () => {
@@ -687,6 +1046,8 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
             post('getRuleset', { id: rs.id });
           } else {
             rulesetDraft = rulesetToDraft(rs);
+            selectedPreset = detectMatchingPreset(rulesetDraft);
+            rulesetCustomizeOpen = true;
             render();
           }
         });
@@ -721,202 +1082,387 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       el('h2', {
         text:
           rulesetDraft.id !== undefined
-            ? `Edit Ruleset: ${rulesetDraft.name || `#${rulesetDraft.id}`}`
-            : 'Create Ruleset',
+            ? t('settings.rulesets.editTitle', {
+                name: rulesetDraft.name || `#${rulesetDraft.id}`,
+              })
+            : t('settings.rulesets.createTitle'),
       })
     );
     if (rulesetDraft.id !== undefined) {
-      const cancelEditBtn = el('button', { className: 'secondary', text: 'Cancel Edit' });
+      const cancelEditBtn = el('button', {
+        className: 'secondary',
+        text: t('settings.rulesets.cancelEdit'),
+      });
       cancelEditBtn.type = 'button';
       cancelEditBtn.addEventListener('click', () => {
         rulesetDraft = emptyRulesetDraft();
+        selectedPreset = 'solo';
+        rulesetCustomizeOpen = false;
         render();
       });
       formHeader.appendChild(cancelEditBtn);
     }
     formCard.appendChild(formHeader);
 
-    const form = el('form');
-    const grid = el('div', { className: 'grid-2' });
+    // Friendly Presets: Solo, Team, Strict
+    const presetsLabel = el('label', {
+      text: t('settings.rulesets.presetsHeading'),
+    });
+    presetsLabel.style.marginBottom = '8px';
+    formCard.appendChild(presetsLabel);
 
-    // Name
+    const presetGrid = el('div', { className: 'choice-grid' });
+    for (const preset of RULESET_PRESETS) {
+      const cardBtn = el('button', {
+        className:
+          selectedPreset === preset.id ? 'choice-card selected' : 'choice-card',
+      });
+      cardBtn.type = 'button';
+      cardBtn.disabled = busy;
+      const title = el('strong', {
+        text: t(`settings.rulesets.preset.${preset.id}.title`),
+      });
+      title.style.display = 'block';
+      title.style.marginBottom = '4px';
+      const desc = el('span', {
+        className: 'muted',
+        text: t(`settings.rulesets.preset.${preset.id}.desc`),
+      });
+      desc.style.fontSize = '0.88em';
+      cardBtn.append(title, desc);
+      cardBtn.addEventListener('click', () => {
+        applyPreset(preset);
+        render();
+      });
+      presetGrid.appendChild(cardBtn);
+    }
+    formCard.appendChild(presetGrid);
+
+    const form = el('form');
+
+    // Ruleset Name (always visible)
     const nameField = el('div', { className: 'field' });
-    nameField.appendChild(el('label', { text: 'Ruleset Name' }));
+    nameField.appendChild(
+      makeFieldLabel(
+        t('settings.rulesets.nameLabel'),
+        t('settings.rulesets.nameTip'),
+        'ruleset-name-input'
+      )
+    );
     const nameInput = el('input');
+    nameInput.id = 'ruleset-name-input';
     nameInput.type = 'text';
     nameInput.required = true;
-    nameInput.placeholder = 'e.g. Protect main';
+    nameInput.placeholder = t('settings.rulesets.namePlaceholder');
     nameInput.value = rulesetDraft.name;
     nameInput.addEventListener('input', () => {
       rulesetDraft.name = nameInput.value;
     });
-    nameField.appendChild(nameInput);
-
-    // Target
-    const targetField = el('div', { className: 'field' });
-    targetField.appendChild(el('label', { text: 'Target' }));
-    const targetSelect = el('select');
-    for (const val of ['branch', 'tag'] as const) {
-      const opt = el('option', { text: val });
-      opt.value = val;
-      if (rulesetDraft.target === val) {
-        opt.selected = true;
-      }
-      targetSelect.appendChild(opt);
-    }
-    targetSelect.addEventListener('change', () => {
-      rulesetDraft.target = targetSelect.value === 'tag' ? 'tag' : 'branch';
-    });
-    targetField.appendChild(targetSelect);
-
-    // Enforcement
-    const enfField = el('div', { className: 'field' });
-    enfField.appendChild(el('label', { text: 'Enforcement' }));
-    const enfSelect = el('select');
-    for (const val of ['active', 'disabled', 'evaluate'] as const) {
-      const opt = el('option', { text: val });
-      opt.value = val;
-      if (rulesetDraft.enforcement === val) {
-        opt.selected = true;
-      }
-      enfSelect.appendChild(opt);
-    }
-    enfSelect.addEventListener('change', () => {
-      const v = enfSelect.value;
-      rulesetDraft.enforcement = v === 'disabled' || v === 'evaluate' ? v : 'active';
-    });
-    enfField.appendChild(enfSelect);
-
-    // Branches
-    const branchesField = el('div', { className: 'field' });
-    branchesField.appendChild(el('label', { text: 'Target Branch Patterns (comma-separated)' }));
-    const branchesInput = el('input');
-    branchesInput.type = 'text';
-    branchesInput.placeholder = 'e.g. refs/heads/main, ~DEFAULT_BRANCH';
-    branchesInput.value = rulesetDraft.branchesText;
-    branchesInput.addEventListener('input', () => {
-      rulesetDraft.branchesText = branchesInput.value;
-    });
-    branchesField.appendChild(branchesInput);
-
-    // Required PR review count
-    const reviewsField = el('div', { className: 'field' });
-    reviewsField.appendChild(el('label', { text: 'Required PR Approving Reviews' }));
-    const reviewsInput = el('input');
-    reviewsInput.type = 'number';
-    reviewsInput.min = '0';
-    reviewsInput.max = '10';
-    reviewsInput.value = String(rulesetDraft.requiredReviewCount);
-    reviewsInput.addEventListener('input', () => {
-      const n = Number(reviewsInput.value);
-      rulesetDraft.requiredReviewCount = Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
-    });
-    reviewsField.appendChild(reviewsInput);
-
-    grid.append(nameField, targetField, enfField, branchesField, reviewsField);
-    form.appendChild(grid);
-
-    // Checkboxes: Block force push, Require linear history
-    const protectionsField = el('div', { className: 'field' });
-    protectionsField.appendChild(el('label', { text: 'Branch Protections' }));
-    const protectionsRow = el('div', { className: 'row' });
-
-    const fpLabel = el('label', { className: 'row' });
-    fpLabel.style.fontWeight = '400';
-    fpLabel.style.marginBottom = '0';
-    const fpCheck = el('input');
-    fpCheck.type = 'checkbox';
-    fpCheck.checked = rulesetDraft.blockForcePush;
-    fpCheck.addEventListener('change', () => {
-      rulesetDraft.blockForcePush = fpCheck.checked;
-    });
-    fpLabel.append(fpCheck, el('span', { text: 'Block force pushes' }));
-
-    const lhLabel = el('label', { className: 'row' });
-    lhLabel.style.fontWeight = '400';
-    lhLabel.style.marginBottom = '0';
-    const lhCheck = el('input');
-    lhCheck.type = 'checkbox';
-    lhCheck.checked = rulesetDraft.requireLinearHistory;
-    lhCheck.addEventListener('change', () => {
-      rulesetDraft.requireLinearHistory = lhCheck.checked;
-    });
-    lhLabel.append(lhCheck, el('span', { text: 'Require linear history' }));
-
-    protectionsRow.append(fpLabel, lhLabel);
-    protectionsField.appendChild(protectionsRow);
-    form.appendChild(protectionsField);
-
-    // Required Status Checks picker (discovered job names + selected custom checks + manual entry)
-    const checksField = el('div', { className: 'field' });
-    checksField.appendChild(el('label', { text: 'Required Status Checks' }));
-
-    const allKnownChecks = Array.from(
-      new Set([...state.jobNames, ...rulesetDraft.selectedChecks])
+    nameField.append(
+      nameInput,
+      makeHelper(t('settings.rulesets.nameHelper'))
     );
+    form.appendChild(nameField);
 
-    if (allKnownChecks.length > 0) {
-      const checksGrid = el('div', { className: 'row' });
-      checksGrid.style.marginBottom = '8px';
-      for (const chkName of allKnownChecks) {
-        const chkLabel = el('label', { className: 'row' });
-        chkLabel.style.fontWeight = '400';
-        chkLabel.style.marginBottom = '0';
-        const cb = el('input');
-        cb.type = 'checkbox';
-        cb.checked = rulesetDraft.selectedChecks.includes(chkName);
-        cb.addEventListener('change', () => {
-          if (cb.checked) {
-            if (!rulesetDraft.selectedChecks.includes(chkName)) {
-              rulesetDraft.selectedChecks.push(chkName);
-            }
-          } else {
-            rulesetDraft.selectedChecks = rulesetDraft.selectedChecks.filter((c) => c !== chkName);
-          }
-        });
-        chkLabel.append(cb, el('span', { text: chkName }));
-        checksGrid.appendChild(chkLabel);
-      }
-      checksField.appendChild(checksGrid);
-    } else {
-      checksField.appendChild(
-        el('p', {
-          className: 'muted',
-          text: 'No workflow job names discovered yet. Add status check contexts manually below.',
-        })
-      );
-    }
+    // Concise plain-language summary + Customize toggle
+    const summaryRow = el('div', { className: 'row space-between' });
+    summaryRow.style.marginBottom = '12px';
 
-    const manualRow = el('div', { className: 'row' });
-    const manualInput = el('input');
-    manualInput.type = 'text';
-    manualInput.style.flex = '1';
-    manualInput.placeholder = 'Add status check context manually (e.g. ci / test)';
-    manualInput.value = rulesetDraft.manualCheckInput;
-    manualInput.addEventListener('input', () => {
-      rulesetDraft.manualCheckInput = manualInput.value;
+    const summaryText = t('settings.rulesets.summaryText', {
+      branches: rulesetDraft.branchesText.trim() || 'refs/heads/main',
+      reviews: rulesetDraft.requiredReviewCount,
+      forcePush: rulesetDraft.blockForcePush
+        ? t('settings.rulesets.summaryForceBlocked')
+        : t('settings.rulesets.summaryForceAllowed'),
+      linear: rulesetDraft.requireLinearHistory
+        ? t('settings.rulesets.summaryLinearOn')
+        : t('settings.rulesets.summaryLinearOff'),
+      checks: rulesetDraft.selectedChecks.length,
     });
-    const addCheckBtn = el('button', { className: 'secondary', text: 'Add Check' });
-    addCheckBtn.type = 'button';
-    addCheckBtn.addEventListener('click', () => {
-      const parts = manualInput.value
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      for (const p of parts) {
-        if (!rulesetDraft.selectedChecks.includes(p)) {
-          rulesetDraft.selectedChecks.push(p);
-        }
-      }
-      rulesetDraft.manualCheckInput = '';
+    const summaryEl = el('span', { className: 'muted', text: summaryText });
+    summaryEl.style.fontSize = '0.9em';
+
+    const customizeBtn = el('button', {
+      className: 'secondary',
+      text: rulesetCustomizeOpen
+        ? t('settings.rulesets.customizeHide')
+        : t('settings.rulesets.customizeShow'),
+    });
+    customizeBtn.type = 'button';
+    customizeBtn.setAttribute('aria-expanded', String(rulesetCustomizeOpen));
+    customizeBtn.addEventListener('click', () => {
+      rulesetCustomizeOpen = !rulesetCustomizeOpen;
       render();
     });
-    manualRow.append(manualInput, addCheckBtn);
-    checksField.appendChild(manualRow);
-    form.appendChild(checksField);
+
+    summaryRow.append(summaryEl, customizeBtn);
+    form.appendChild(summaryRow);
+
+    if (rulesetCustomizeOpen) {
+      const advancedWrap = el('div');
+      advancedWrap.style.borderTop =
+        '1px solid var(--vscode-panel-border, var(--vscode-widget-border))';
+      advancedWrap.style.paddingTop = '12px';
+
+      const grid = el('div', { className: 'grid-2' });
+
+      // Target
+      const targetField = el('div', { className: 'field' });
+      targetField.appendChild(
+        makeFieldLabel(
+          t('settings.rulesets.targetLabel'),
+          t('settings.rulesets.targetTip'),
+          'ruleset-target-select'
+        )
+      );
+      const targetSelect = el('select');
+      targetSelect.id = 'ruleset-target-select';
+      for (const val of ['branch', 'tag'] as const) {
+        const opt = el('option', {
+          text: t(`settings.rulesets.target.${val}`),
+        });
+        opt.value = val;
+        if (rulesetDraft.target === val) {
+          opt.selected = true;
+        }
+        targetSelect.appendChild(opt);
+      }
+      targetSelect.addEventListener('change', () => {
+        rulesetDraft.target = targetSelect.value === 'tag' ? 'tag' : 'branch';
+        selectedPreset = detectMatchingPreset(rulesetDraft);
+      });
+      targetField.append(
+        targetSelect,
+        makeHelper(t('settings.rulesets.targetHelper'))
+      );
+
+      // Enforcement
+      const enfField = el('div', { className: 'field' });
+      enfField.appendChild(
+        makeFieldLabel(
+          t('settings.rulesets.modeLabel'),
+          t('settings.rulesets.modeTip'),
+          'ruleset-mode-select'
+        )
+      );
+      const enfSelect = el('select');
+      enfSelect.id = 'ruleset-mode-select';
+      for (const val of ['active', 'disabled', 'evaluate'] as const) {
+        const opt = el('option', {
+          text: t(`settings.rulesets.mode.${val}`),
+        });
+        opt.value = val;
+        if (rulesetDraft.enforcement === val) {
+          opt.selected = true;
+        }
+        enfSelect.appendChild(opt);
+      }
+      enfSelect.addEventListener('change', () => {
+        const v = enfSelect.value;
+        rulesetDraft.enforcement =
+          v === 'disabled' || v === 'evaluate' ? v : 'active';
+        selectedPreset = detectMatchingPreset(rulesetDraft);
+      });
+      enfField.append(
+        enfSelect,
+        makeHelper(t('settings.rulesets.modeHelper'))
+      );
+
+      // Branches
+      const branchesField = el('div', { className: 'field' });
+      branchesField.appendChild(
+        makeFieldLabel(
+          t('settings.rulesets.branchesLabel'),
+          t('settings.rulesets.branchesTip'),
+          'ruleset-branches-input'
+        )
+      );
+      const branchesInput = el('input');
+      branchesInput.id = 'ruleset-branches-input';
+      branchesInput.type = 'text';
+      branchesInput.placeholder = t('settings.rulesets.branchesPlaceholder');
+      branchesInput.value = rulesetDraft.branchesText;
+      branchesInput.addEventListener('input', () => {
+        rulesetDraft.branchesText = branchesInput.value;
+      });
+      branchesField.append(
+        branchesInput,
+        makeHelper(t('settings.rulesets.branchesHelper'))
+      );
+
+      // Required PR review count
+      const reviewsField = el('div', { className: 'field' });
+      reviewsField.appendChild(
+        makeFieldLabel(
+          t('settings.rulesets.reviewsLabel'),
+          t('settings.rulesets.reviewsTip'),
+          'ruleset-reviews-input'
+        )
+      );
+      const reviewsInput = el('input');
+      reviewsInput.id = 'ruleset-reviews-input';
+      reviewsInput.type = 'number';
+      reviewsInput.min = '0';
+      reviewsInput.max = '10';
+      reviewsInput.value = String(rulesetDraft.requiredReviewCount);
+      reviewsInput.addEventListener('input', () => {
+        const n = Number(reviewsInput.value);
+        rulesetDraft.requiredReviewCount =
+          Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+        selectedPreset = detectMatchingPreset(rulesetDraft);
+      });
+      reviewsField.append(
+        reviewsInput,
+        makeHelper(t('settings.rulesets.reviewsHelper'))
+      );
+
+      grid.append(targetField, enfField, branchesField, reviewsField);
+      advancedWrap.appendChild(grid);
+
+      // Checkboxes: Block force push, Keep history linear
+      const protectionsField = el('div', { className: 'field' });
+      protectionsField.appendChild(
+        makeFieldLabel(
+          t('settings.rulesets.safetyLabel'),
+          t('settings.rulesets.safetyTip')
+        )
+      );
+      const protectionsRow = el('div', { className: 'row' });
+
+      const fpLabel = el('label', { className: 'row' });
+      fpLabel.style.fontWeight = '400';
+      fpLabel.style.marginBottom = '0';
+      const fpCheck = el('input');
+      fpCheck.type = 'checkbox';
+      fpCheck.checked = rulesetDraft.blockForcePush;
+      fpCheck.addEventListener('change', () => {
+        rulesetDraft.blockForcePush = fpCheck.checked;
+        selectedPreset = detectMatchingPreset(rulesetDraft);
+      });
+      const fpTip = el('span', { className: 'tip-icon', text: 'ⓘ' });
+      fpTip.title = t('settings.rulesets.blockForcePushTip');
+      fpLabel.append(
+        fpCheck,
+        el('span', { text: t('settings.rulesets.blockForcePush') }),
+        fpTip
+      );
+
+      const lhLabel = el('label', { className: 'row' });
+      lhLabel.style.fontWeight = '400';
+      lhLabel.style.marginBottom = '0';
+      const lhCheck = el('input');
+      lhCheck.type = 'checkbox';
+      lhCheck.checked = rulesetDraft.requireLinearHistory;
+      lhCheck.addEventListener('change', () => {
+        rulesetDraft.requireLinearHistory = lhCheck.checked;
+        selectedPreset = detectMatchingPreset(rulesetDraft);
+      });
+      const lhTip = el('span', { className: 'tip-icon', text: 'ⓘ' });
+      lhTip.title = t('settings.rulesets.linearHistoryTip');
+      lhLabel.append(
+        lhCheck,
+        el('span', { text: t('settings.rulesets.linearHistory') }),
+        lhTip
+      );
+
+      protectionsRow.append(fpLabel, lhLabel);
+      protectionsField.append(
+        protectionsRow,
+        makeHelper(t('settings.rulesets.safetyHelper'))
+      );
+      advancedWrap.appendChild(protectionsField);
+
+      // Checks that must pass before merge
+      const checksField = el('div', { className: 'field' });
+      checksField.appendChild(
+        makeFieldLabel(
+          t('settings.rulesets.checksLabel'),
+          t('settings.rulesets.checksTip'),
+          'ruleset-manual-check-input'
+        )
+      );
+
+      const allKnownChecks = Array.from(
+        new Set([...state.jobNames, ...rulesetDraft.selectedChecks])
+      );
+
+      if (allKnownChecks.length > 0) {
+        const checksGrid = el('div', { className: 'row' });
+        checksGrid.style.marginBottom = '8px';
+        for (const chkName of allKnownChecks) {
+          const chkLabel = el('label', { className: 'row' });
+          chkLabel.style.fontWeight = '400';
+          chkLabel.style.marginBottom = '0';
+          const cb = el('input');
+          cb.type = 'checkbox';
+          cb.checked = rulesetDraft.selectedChecks.includes(chkName);
+          cb.addEventListener('change', () => {
+            if (cb.checked) {
+              if (!rulesetDraft.selectedChecks.includes(chkName)) {
+                rulesetDraft.selectedChecks.push(chkName);
+              }
+            } else {
+              rulesetDraft.selectedChecks = rulesetDraft.selectedChecks.filter(
+                (c) => c !== chkName
+              );
+            }
+          });
+          chkLabel.append(cb, el('span', { text: chkName }));
+          checksGrid.appendChild(chkLabel);
+        }
+        checksField.appendChild(checksGrid);
+      } else {
+        checksField.appendChild(
+          el('p', {
+            className: 'muted',
+            text: t('settings.rulesets.noDiscoveredChecks'),
+          })
+        );
+      }
+
+      const manualRow = el('div', { className: 'row' });
+      const manualInput = el('input');
+      manualInput.id = 'ruleset-manual-check-input';
+      manualInput.type = 'text';
+      manualInput.style.flex = '1';
+      manualInput.placeholder = t('settings.rulesets.manualCheckPlaceholder');
+      manualInput.value = rulesetDraft.manualCheckInput;
+      manualInput.addEventListener('input', () => {
+        rulesetDraft.manualCheckInput = manualInput.value;
+      });
+      const addCheckBtn = el('button', {
+        className: 'secondary',
+        text: t('settings.rulesets.addCheckBtn'),
+      });
+      addCheckBtn.type = 'button';
+      addCheckBtn.addEventListener('click', () => {
+        const parts = manualInput.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        for (const p of parts) {
+          if (!rulesetDraft.selectedChecks.includes(p)) {
+            rulesetDraft.selectedChecks.push(p);
+          }
+        }
+        rulesetDraft.manualCheckInput = '';
+        render();
+      });
+      manualRow.append(manualInput, addCheckBtn);
+      checksField.append(
+        manualRow,
+        makeHelper(t('settings.rulesets.checksHelper'))
+      );
+      advancedWrap.appendChild(checksField);
+
+      form.appendChild(advancedWrap);
+    }
 
     const submitBtn = el('button', {
-      text: rulesetDraft.id !== undefined ? 'Update Ruleset' : 'Create Ruleset',
+      text:
+        rulesetDraft.id !== undefined
+          ? t('settings.rulesets.updateBtn')
+          : t('settings.rulesets.createBtn'),
     });
     submitBtn.type = 'submit';
     submitBtn.disabled = busy;
@@ -926,17 +1472,18 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       e.preventDefault();
       const name = rulesetDraft.name.trim();
       if (!name) {
-        feedback = { ok: false, message: 'Ruleset name is required.' };
+        feedback = { ok: false, message: t('settings.rulesets.requiredError') };
         render();
         return;
       }
 
-      // Include any pending manual check typed into the input
       const pendingManual = rulesetDraft.manualCheckInput
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const checks = Array.from(new Set([...rulesetDraft.selectedChecks, ...pendingManual]));
+      const checks = Array.from(
+        new Set([...rulesetDraft.selectedChecks, ...pendingManual])
+      );
 
       const branches = rulesetDraft.branchesText
         .split(',')
@@ -967,27 +1514,39 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
   }
 
   function renderLintTab(container: HTMLElement): void {
-    const card = el('div', { className: 'card' });
-    card.appendChild(el('h2', { text: 'Missing Secret References' }));
-    card.appendChild(
-      el('p', {
-        className: 'muted',
-        text: 'Scans .github/workflows for ${{ secrets.NAME }} references that are not configured in the repository or its environments (GITHUB_TOKEN is ignored).',
-      })
+    container.appendChild(
+      makeInfoBox(t('settings.lint.introTitle'), t('settings.lint.introBody'))
     );
+
+    const card = el('div', { className: 'card' });
+    card.appendChild(el('h2', { text: t('settings.lint.cardTitle') }));
 
     if (state.lintWarnings.length === 0) {
       card.appendChild(
         el('div', {
           className: 'banner info',
-          text: 'No missing secret references detected across scanned workflows.',
+          text: t('settings.lint.emptyBanner'),
         })
       );
+      const goBtn = el('button', {
+        className: 'secondary',
+        text: t('settings.lint.emptyCta'),
+      });
+      goBtn.type = 'button';
+      goBtn.addEventListener('click', () => {
+        state.activeTab = 'secrets';
+        render();
+      });
+      card.appendChild(goBtn);
     } else {
       const table = el('table');
       const thead = el('thead');
       const headRow = el('tr');
-      for (const h of ['Workflow', 'Missing Secret', 'Action']) {
+      for (const h of [
+        t('settings.lint.colWorkflow'),
+        t('settings.lint.colSecret'),
+        t('settings.lint.colAction'),
+      ]) {
         headRow.appendChild(el('th', { text: h }));
       }
       thead.appendChild(headRow);
@@ -1003,7 +1562,7 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         tr.appendChild(secretTd);
 
         const actionTd = el('td');
-        const addBtn = el('button', { text: 'Add Secret' });
+        const addBtn = el('button', { text: t('settings.lint.fixBtn') });
         addBtn.type = 'button';
         addBtn.disabled = busy;
         addBtn.addEventListener('click', () => {
@@ -1030,16 +1589,24 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     const header = el('div', { className: 'row space-between' });
     header.style.marginBottom = '12px';
     const titleGroup = el('div', { className: 'row' });
-    titleGroup.appendChild(el('h1', { text: 'Repository Settings' }));
+    titleGroup.appendChild(el('h1', { text: t('settings.title') }));
     if (state.repoSlug) {
       titleGroup.appendChild(el('span', { className: 'badge', text: state.repoSlug }));
     }
     if (loading || busy) {
-      titleGroup.appendChild(el('span', { className: 'muted', text: loading ? 'Loading...' : 'Working...' }));
+      titleGroup.appendChild(
+        el('span', {
+          className: 'muted',
+          text: loading ? t('common.loading') : t('settings.working'),
+        })
+      );
     }
     header.appendChild(titleGroup);
 
-    const refreshBtn = el('button', { className: 'secondary', text: 'Refresh' });
+    const refreshBtn = el('button', {
+      className: 'secondary',
+      text: t('common.refresh'),
+    });
     refreshBtn.type = 'button';
     refreshBtn.disabled = loading || busy;
     refreshBtn.addEventListener('click', () => {
@@ -1072,11 +1639,15 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
     // Tabs
     const tabsBar = el('div', { className: 'tabs' });
     const tabDefs: Array<{ id: SettingsTab; label: string; count?: number }> = [
-      { id: 'secrets', label: 'Secrets' },
-      { id: 'variables', label: 'Variables' },
-      { id: 'environments', label: 'Environments' },
-      { id: 'rulesets', label: 'Rulesets' },
-      { id: 'lint', label: 'Lint', count: state.lintWarnings.length },
+      { id: 'secrets', label: t('settings.tab.secrets') },
+      { id: 'variables', label: t('settings.tab.variables') },
+      { id: 'environments', label: t('settings.tab.environments') },
+      { id: 'rulesets', label: t('settings.tab.rulesets') },
+      {
+        id: 'lint',
+        label: t('settings.tab.lint'),
+        count: state.lintWarnings.length,
+      },
     ];
 
     for (const def of tabDefs) {
@@ -1086,7 +1657,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
       });
       btn.type = 'button';
       if (def.count !== undefined && def.count > 0) {
-        const badge = el('span', { className: 'badge warn', text: String(def.count) });
+        const badge = el('span', {
+          className: 'badge warn',
+          text: String(def.count),
+        });
         badge.style.marginLeft = '6px';
         btn.appendChild(badge);
       }
@@ -1168,7 +1742,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         };
         state.variableScope = payload.scope;
         state.variables = payload.variables;
-        state.sectionErrors = { ...state.sectionErrors, variables: payload.error };
+        state.sectionErrors = {
+          ...state.sectionErrors,
+          variables: payload.error,
+        };
         render();
         break;
       }
@@ -1179,7 +1756,10 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
           error?: string;
         };
         state.environments = payload.environments;
-        state.sectionErrors = { ...state.sectionErrors, environments: payload.error };
+        state.sectionErrors = {
+          ...state.sectionErrors,
+          environments: payload.error,
+        };
         render();
         break;
       }
@@ -1190,8 +1770,13 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
           error?: string;
         };
         state.rulesets = payload.rulesets;
-        state.sectionErrors = { ...state.sectionErrors, rulesets: payload.error };
+        state.sectionErrors = {
+          ...state.sectionErrors,
+          rulesets: payload.error,
+        };
         rulesetDraft = emptyRulesetDraft();
+        selectedPreset = 'solo';
+        rulesetCustomizeOpen = false;
         render();
         break;
       }
@@ -1199,6 +1784,8 @@ export function mountSettingsView(root: HTMLElement, vscode: VsCodeApi): void {
         busy = false;
         const payload = msg.payload as { ruleset: RulesetItem };
         rulesetDraft = rulesetToDraft(payload.ruleset);
+        selectedPreset = detectMatchingPreset(rulesetDraft);
+        rulesetCustomizeOpen = true;
         render();
         break;
       }

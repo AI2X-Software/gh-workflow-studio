@@ -12,6 +12,12 @@ import {
 } from './logic';
 
 const ALLOWED_COMMANDS = new Set<string>([
+  'workflowStudio.openWizard',
+  'workflowStudio.wizardCI',
+  'workflowStudio.wizardCD',
+  'workflowStudio.wizardAgentic',
+  'workflowStudio.wizardProtection',
+  'workflowStudio.wizardSecrets',
   'workflowStudio.newWorkflow',
   'workflowStudio.newAgenticWorkflow',
   'workflowStudio.agenticStatus',
@@ -115,6 +121,7 @@ async function collectDashboardState(): Promise<DashboardState> {
   return {
     toolStatus,
     workflowStats: computeWorkflowStats(workflows),
+    workflows,
     runStats: computeRunStats(runs),
     runs,
     runsMessage: message,

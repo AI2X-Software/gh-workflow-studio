@@ -1,25 +1,83 @@
-import type { WorkflowRun } from '../../core/types';
+import type { WorkflowFile, WorkflowRun } from '../../core/types';
 import type { DashboardState } from '../../modules/dashboard/logic';
+import { t } from '../i18n';
 import type { VsCodeApi } from '../main';
 
+type DashboardStateWithWorkflows = DashboardState & {
+  workflows?: WorkflowFile[];
+};
+
+interface WizardCardDef {
+  titleKey: string;
+  descKey: string;
+  command: string;
+}
+
 interface QuickAction {
-  label: string;
+  labelKey: string;
   command: string;
   secondary?: boolean;
 }
 
+const WIZARD_CARDS: WizardCardDef[] = [
+  {
+    titleKey: 'dashboard.getStarted.ci.title',
+    descKey: 'dashboard.getStarted.ci.desc',
+    command: 'workflowStudio.wizardCI',
+  },
+  {
+    titleKey: 'dashboard.getStarted.cd.title',
+    descKey: 'dashboard.getStarted.cd.desc',
+    command: 'workflowStudio.wizardCD',
+  },
+  {
+    titleKey: 'dashboard.getStarted.agentic.title',
+    descKey: 'dashboard.getStarted.agentic.desc',
+    command: 'workflowStudio.wizardAgentic',
+  },
+  {
+    titleKey: 'dashboard.getStarted.protection.title',
+    descKey: 'dashboard.getStarted.protection.desc',
+    command: 'workflowStudio.wizardProtection',
+  },
+];
+
 const QUICK_ACTIONS: QuickAction[] = [
-  { label: 'New Actions Workflow', command: 'workflowStudio.newWorkflow' },
-  { label: 'New Agentic Workflow', command: 'workflowStudio.newAgenticWorkflow' },
-  { label: 'Compile Agentic', command: 'workflowStudio.compileAgentic', secondary: true },
-  { label: 'Agentic Status', command: 'workflowStudio.agenticStatus', secondary: true },
-  { label: 'Manage Secrets', command: 'workflowStudio.manageSecrets', secondary: true },
-  { label: 'Manage Rulesets', command: 'workflowStudio.manageRulesets', secondary: true },
-  { label: 'Open Settings', command: 'workflowStudio.openSettings', secondary: true },
+  { labelKey: 'dashboard.actions.newWorkflow', command: 'workflowStudio.newWorkflow' },
+  { labelKey: 'dashboard.actions.newAgentic', command: 'workflowStudio.newAgenticWorkflow' },
+  {
+    labelKey: 'dashboard.actions.compileAgentic',
+    command: 'workflowStudio.compileAgentic',
+    secondary: true,
+  },
+  {
+    labelKey: 'dashboard.actions.agenticStatus',
+    command: 'workflowStudio.agenticStatus',
+    secondary: true,
+  },
+  {
+    labelKey: 'dashboard.actions.manageSecrets',
+    command: 'workflowStudio.manageSecrets',
+    secondary: true,
+  },
+  {
+    labelKey: 'dashboard.actions.manageRulesets',
+    command: 'workflowStudio.manageRulesets',
+    secondary: true,
+  },
+  {
+    labelKey: 'dashboard.actions.openSettings',
+    command: 'workflowStudio.openSettings',
+    secondary: true,
+  },
 ];
 
 const GH_AW_INSTALL_CMD = 'gh extension install github/gh-aw';
 const GH_AUTH_LOGIN_CMD = 'gh auth login';
+
+const CI_WORKFLOW_RE = /(^|[^a-z])(ci|test|tests|build)([^a-z]|$)/i;
+const CD_WORKFLOW_RE =
+  /(^|[^a-z])(cd|deploy|deployment|release|pages|docker)([^a-z]|$)/i;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -41,10 +99,11 @@ function makeBadge(text: string, variant?: 'ok' | 'warn' | 'err'): HTMLElement {
   return el('span', cls, text);
 }
 
-function makeCopySnippet(
-  command: string,
-  vscode: VsCodeApi
-): HTMLElement {
+function execCommand(vscode: VsCodeApi, command: string): void {
+  vscode.postMessage({ type: 'execCommand', payload: command });
+}
+
+function makeCopySnippet(command: string, vscode: VsCodeApi): HTMLElement {
   const wrap = el('div', 'row');
   wrap.style.marginTop = '6px';
 
@@ -58,13 +117,13 @@ function makeCopySnippet(
   code.style.fontFamily = 'var(--vscode-editor-font-family, monospace)';
   code.style.fontSize = '0.9em';
 
-  const copyBtn = el('button', 'secondary', 'Copy');
+  const copyBtn = el('button', 'secondary', t('common.copy'));
   copyBtn.type = 'button';
   copyBtn.addEventListener('click', () => {
     vscode.postMessage({ type: 'copyText', payload: command });
-    copyBtn.textContent = 'Copied';
+    copyBtn.textContent = t('common.copied');
     window.setTimeout(() => {
-      copyBtn.textContent = 'Copy';
+      copyBtn.textContent = t('common.copy');
     }, 1500);
   });
 
@@ -124,19 +183,317 @@ function getRunBadge(run: WorkflowRun): {
 
   switch (conclusion) {
     case 'success':
-      return { label: 'success', variant: 'ok' };
+      return { label: t('dashboard.runs.badge.success'), variant: 'ok' };
     case 'failure':
+      return { label: t('dashboard.runs.badge.failure'), variant: 'err' };
     case 'timed_out':
+      return { label: t('dashboard.runs.badge.timed_out'), variant: 'err' };
     case 'startup_failure':
+      return {
+        label: t('dashboard.runs.badge.startup_failure'),
+        variant: 'err',
+      };
     case 'action_required':
-      return { label: conclusion, variant: 'err' };
+      return {
+        label: t('dashboard.runs.badge.action_required'),
+        variant: 'err',
+      };
     case 'cancelled':
+      return { label: t('dashboard.runs.badge.cancelled') };
     case 'skipped':
+      return { label: t('dashboard.runs.badge.skipped') };
     case 'neutral':
-      return { label: conclusion };
+      return { label: t('dashboard.runs.badge.neutral') };
     default:
-      return { label: run.conclusion || run.status || 'unknown' };
+      return {
+        label:
+          run.conclusion || run.status || t('dashboard.runs.badge.unknown'),
+      };
   }
+}
+
+function hasCiWorkflow(state: DashboardStateWithWorkflows): boolean {
+  if (state.workflowStats.actions > 0) {
+    return true;
+  }
+  if (
+    state.workflows?.some(
+      (wf) => CI_WORKFLOW_RE.test(wf.fileName) || CI_WORKFLOW_RE.test(wf.name)
+    )
+  ) {
+    return true;
+  }
+  return state.runs.some(
+    (run) =>
+      CI_WORKFLOW_RE.test(run.workflowName) || CI_WORKFLOW_RE.test(run.name)
+  );
+}
+
+function hasCdWorkflow(state: DashboardStateWithWorkflows): boolean {
+  if (
+    state.workflows?.some(
+      (wf) => CD_WORKFLOW_RE.test(wf.fileName) || CD_WORKFLOW_RE.test(wf.name)
+    )
+  ) {
+    return true;
+  }
+  return state.runs.some(
+    (run) =>
+      CD_WORKFLOW_RE.test(run.workflowName) || CD_WORKFLOW_RE.test(run.name)
+  );
+}
+
+function hasAgenticWorkflow(state: DashboardStateWithWorkflows): boolean {
+  if (state.workflowStats.agentic > 0) {
+    return true;
+  }
+  return Boolean(state.workflows?.some((wf) => wf.kind === 'agentic'));
+}
+
+function renderGetStartedCard(vscode: VsCodeApi): HTMLElement {
+  const card = el('div', 'card');
+  card.append(el('h2', undefined, t('dashboard.getStarted.title')));
+  const subtitle = el('p', 'muted', t('dashboard.getStarted.subtitle'));
+  subtitle.style.marginTop = '0';
+  subtitle.style.marginBottom = '12px';
+  card.append(subtitle);
+
+  const grid = el('div', 'choice-grid');
+  for (const item of WIZARD_CARDS) {
+    const btn = el('button', 'choice-card');
+    btn.type = 'button';
+
+    const title = el('strong', undefined, t(item.titleKey));
+    title.style.display = 'block';
+    title.style.marginBottom = '4px';
+
+    const desc = el('span', 'muted', t(item.descKey));
+    desc.style.fontSize = '0.88em';
+
+    btn.append(title, desc);
+    btn.addEventListener('click', () => {
+      execCommand(vscode, item.command);
+    });
+    grid.append(btn);
+  }
+
+  card.append(grid);
+  return card;
+}
+
+function makeChecklistRow(opts: {
+  done?: boolean;
+  label: string;
+  badgeText: string;
+  badgeVariant?: 'ok' | 'warn' | 'err';
+  hint?: string;
+  actions?: HTMLElement[];
+}): HTMLElement {
+  const rowWrap = el('div');
+  rowWrap.style.padding = '8px 0';
+  rowWrap.style.borderBottom =
+    '1px solid var(--vscode-panel-border, var(--vscode-widget-border))';
+
+  const top = el('div', 'row space-between');
+  const left = el('div', 'row');
+  const icon = el(
+    'span',
+    undefined,
+    opts.done === true ? '✓' : opts.done === false ? '○' : '•'
+  );
+  icon.style.fontWeight = '700';
+  icon.style.minWidth = '14px';
+
+  left.append(icon, el('strong', undefined, opts.label));
+
+  const right = el('div', 'row');
+  right.append(makeBadge(opts.badgeText, opts.badgeVariant));
+  if (opts.actions) {
+    for (const actionEl of opts.actions) {
+      right.append(actionEl);
+    }
+  }
+
+  top.append(left, right);
+  rowWrap.append(top);
+
+  if (opts.hint) {
+    const hintEl = el('div', 'muted', opts.hint);
+    hintEl.style.fontSize = '0.86em';
+    hintEl.style.marginTop = '4px';
+    hintEl.style.paddingLeft = '24px';
+    rowWrap.append(hintEl);
+  }
+
+  return rowWrap;
+}
+
+function renderSetupChecklistCard(
+  state: DashboardStateWithWorkflows,
+  vscode: VsCodeApi
+): HTMLElement {
+  const card = el('div', 'card');
+
+  const ghOk = state.toolStatus.ghInstalled;
+  const authOk = state.toolStatus.authenticated;
+  const ciOk = hasCiWorkflow(state);
+  const cdOk = hasCdWorkflow(state);
+  const agenticOk = hasAgenticWorkflow(state);
+
+  const coreDoneCount = [ghOk, authOk, ciOk, cdOk].filter(Boolean).length;
+  const coreTotal = 4;
+
+  const headerRow = el('div', 'row space-between');
+  const heading = el('h2', undefined, t('dashboard.checklist.title'));
+  heading.style.marginBottom = '0';
+  headerRow.append(
+    heading,
+    el(
+      'span',
+      'muted',
+      t('dashboard.checklist.progress', {
+        done: coreDoneCount,
+        total: coreTotal,
+      })
+    )
+  );
+  card.append(headerRow);
+
+  const track = el('div', 'progress-track');
+  const fill = el('div', 'progress-fill');
+  fill.style.width = `${Math.round((coreDoneCount / coreTotal) * 100)}%`;
+  track.append(fill);
+  card.append(track);
+
+  const list = el('div');
+
+  // 1. gh CLI installed
+  list.append(
+    makeChecklistRow({
+      done: ghOk,
+      label: t('dashboard.checklist.gh.label'),
+      badgeText: ghOk
+        ? t('dashboard.checklist.gh.ok')
+        : t('dashboard.checklist.gh.missing'),
+      badgeVariant: ghOk ? 'ok' : 'err',
+      hint: ghOk ? undefined : t('dashboard.checklist.gh.hint'),
+    })
+  );
+
+  // 2. Logged in to GitHub
+  list.append(
+    makeChecklistRow({
+      done: authOk,
+      label: t('dashboard.checklist.auth.label'),
+      badgeText: authOk
+        ? t('dashboard.checklist.auth.ok')
+        : t('dashboard.checklist.auth.missing'),
+      badgeVariant: authOk ? 'ok' : 'warn',
+      hint: authOk ? undefined : t('dashboard.checklist.auth.hint'),
+    })
+  );
+
+  // 3. CI workflow exists
+  const ciActions: HTMLElement[] = [];
+  if (!ciOk) {
+    const btn = el('button', 'secondary', t('dashboard.checklist.ci.cta'));
+    btn.type = 'button';
+    btn.addEventListener('click', () =>
+      execCommand(vscode, 'workflowStudio.wizardCI')
+    );
+    ciActions.push(btn);
+  }
+  list.append(
+    makeChecklistRow({
+      done: ciOk,
+      label: t('dashboard.checklist.ci.label'),
+      badgeText: ciOk
+        ? t('dashboard.checklist.ci.ok')
+        : t('dashboard.checklist.ci.missing'),
+      badgeVariant: ciOk ? 'ok' : 'warn',
+      actions: ciActions,
+    })
+  );
+
+  // 4. CD workflow exists
+  const cdActions: HTMLElement[] = [];
+  if (!cdOk) {
+    const btn = el('button', 'secondary', t('dashboard.checklist.cd.cta'));
+    btn.type = 'button';
+    btn.addEventListener('click', () =>
+      execCommand(vscode, 'workflowStudio.wizardCD')
+    );
+    cdActions.push(btn);
+  }
+  list.append(
+    makeChecklistRow({
+      done: cdOk,
+      label: t('dashboard.checklist.cd.label'),
+      badgeText: cdOk
+        ? t('dashboard.checklist.cd.ok')
+        : t('dashboard.checklist.cd.missing'),
+      badgeVariant: cdOk ? 'ok' : undefined,
+      actions: cdActions,
+    })
+  );
+
+  // 5. AI agentic workflow exists (optional bonus)
+  const agenticActions: HTMLElement[] = [];
+  if (!agenticOk) {
+    const btn = el(
+      'button',
+      'secondary',
+      t('dashboard.checklist.agentic.cta')
+    );
+    btn.type = 'button';
+    btn.addEventListener('click', () =>
+      execCommand(vscode, 'workflowStudio.wizardAgentic')
+    );
+    agenticActions.push(btn);
+  }
+  list.append(
+    makeChecklistRow({
+      done: agenticOk,
+      label: t('dashboard.checklist.agentic.label'),
+      badgeText: agenticOk
+        ? t('dashboard.checklist.agentic.ok')
+        : t('dashboard.checklist.agentic.missing'),
+      badgeVariant: agenticOk ? 'ok' : undefined,
+      actions: agenticActions,
+    })
+  );
+
+  // 6. Branch protection (cannot verify without host call -> clickable Review / Setup)
+  const protReviewBtn = el(
+    'button',
+    'secondary',
+    t('dashboard.checklist.protection.cta')
+  );
+  protReviewBtn.type = 'button';
+  protReviewBtn.addEventListener('click', () =>
+    execCommand(vscode, 'workflowStudio.wizardProtection')
+  );
+  const protRulesetsBtn = el(
+    'button',
+    'secondary',
+    t('dashboard.checklist.protection.rulesets')
+  );
+  protRulesetsBtn.type = 'button';
+  protRulesetsBtn.addEventListener('click', () =>
+    execCommand(vscode, 'workflowStudio.manageRulesets')
+  );
+  const protRow = makeChecklistRow({
+    label: t('dashboard.checklist.protection.label'),
+    badgeText: t('dashboard.checklist.protection.status'),
+    hint: t('dashboard.checklist.protection.hint'),
+    actions: [protReviewBtn, protRulesetsBtn],
+  });
+  protRow.style.borderBottom = 'none';
+  protRow.style.paddingBottom = '0';
+  list.append(protRow);
+
+  card.append(list);
+  return card;
 }
 
 function renderToolStatusCard(
@@ -144,7 +501,7 @@ function renderToolStatusCard(
   vscode: VsCodeApi
 ): HTMLElement {
   const card = el('div', 'card');
-  const heading = el('h2', undefined, 'Tool & Repository Status');
+  const heading = el('h2', undefined, t('dashboard.tools.title'));
   card.append(heading);
 
   const grid = el('div', 'grid-2');
@@ -154,10 +511,10 @@ function renderToolStatusCard(
   const ghRow = el('div');
   const ghHeader = el('div', 'row');
   ghHeader.append(
-    el('strong', undefined, 'GitHub CLI (gh):'),
+    el('strong', undefined, t('dashboard.tools.ghLabel')),
     toolStatus.ghInstalled
-      ? makeBadge('Installed', 'ok')
-      : makeBadge('Missing', 'err')
+      ? makeBadge(t('dashboard.tools.ghInstalled'), 'ok')
+      : makeBadge(t('dashboard.tools.ghMissing'), 'err')
   );
   ghRow.append(ghHeader);
   if (toolStatus.ghVersion) {
@@ -165,11 +522,7 @@ function renderToolStatusCard(
     ver.style.marginTop = '4px';
     ghRow.append(ver);
   } else if (!toolStatus.ghInstalled) {
-    const hint = el(
-      'div',
-      'muted',
-      'Install GitHub CLI from https://cli.github.com and restart VS Code.'
-    );
+    const hint = el('div', 'muted', t('dashboard.tools.ghHint'));
     hint.style.marginTop = '4px';
     ghRow.append(hint);
   }
@@ -179,10 +532,10 @@ function renderToolStatusCard(
   const authRow = el('div');
   const authHeader = el('div', 'row');
   authHeader.append(
-    el('strong', undefined, 'GitHub Auth:'),
+    el('strong', undefined, t('dashboard.tools.authLabel')),
     toolStatus.authenticated
-      ? makeBadge('Authenticated', 'ok')
-      : makeBadge('Not authenticated', 'warn')
+      ? makeBadge(t('dashboard.tools.authOk'), 'ok')
+      : makeBadge(t('dashboard.tools.authMissing'), 'warn')
   );
   authRow.append(authHeader);
   if (toolStatus.authenticated && toolStatus.authSummary) {
@@ -191,7 +544,7 @@ function renderToolStatusCard(
     summary.style.marginTop = '4px';
     authRow.append(summary);
   } else if (toolStatus.ghInstalled && !toolStatus.authenticated) {
-    const hint = el('div', 'muted', 'Authenticate with GitHub CLI:');
+    const hint = el('div', 'muted', t('dashboard.tools.authHint'));
     hint.style.marginTop = '4px';
     authRow.append(hint, makeCopySnippet(GH_AUTH_LOGIN_CMD, vscode));
   }
@@ -201,10 +554,10 @@ function renderToolStatusCard(
   const awRow = el('div');
   const awHeader = el('div', 'row');
   awHeader.append(
-    el('strong', undefined, 'Agentic Extension (gh-aw):'),
+    el('strong', undefined, t('dashboard.tools.awLabel')),
     toolStatus.ghAwInstalled
-      ? makeBadge('Installed', 'ok')
-      : makeBadge('Optional · Missing', 'warn')
+      ? makeBadge(t('dashboard.tools.awInstalled'), 'ok')
+      : makeBadge(t('dashboard.tools.awMissing'), 'warn')
   );
   awRow.append(awHeader);
   if (toolStatus.ghAwInstalled && toolStatus.ghAwVersion) {
@@ -212,7 +565,7 @@ function renderToolStatusCard(
     ver.style.marginTop = '4px';
     awRow.append(ver);
   } else if (!toolStatus.ghAwInstalled) {
-    const hint = el('div', 'muted', 'Install the gh-aw extension to compile & audit agentic workflows:');
+    const hint = el('div', 'muted', t('dashboard.tools.awHint'));
     hint.style.marginTop = '4px';
     awRow.append(hint, makeCopySnippet(GH_AW_INSTALL_CMD, vscode));
   }
@@ -222,10 +575,14 @@ function renderToolStatusCard(
   const repoRow = el('div');
   const repoHeader = el('div', 'row');
   repoHeader.append(
-    el('strong', undefined, 'Repository:'),
+    el('strong', undefined, t('dashboard.tools.repoLabel')),
     toolStatus.repoSlug
       ? makeBadge(toolStatus.repoSlug, 'ok')
-      : makeBadge(state.workspacePresent ? 'Not detected' : 'No workspace')
+      : makeBadge(
+          state.workspacePresent
+            ? t('dashboard.tools.repoNotDetected')
+            : t('dashboard.tools.repoNoWorkspace')
+        )
   );
   repoRow.append(repoHeader);
   if (!toolStatus.repoSlug) {
@@ -233,8 +590,8 @@ function renderToolStatusCard(
       'div',
       'muted',
       state.workspacePresent
-        ? 'Open a folder linked to a GitHub remote to enable repository queries.'
-        : 'Open a workspace folder to manage workflows.'
+        ? t('dashboard.tools.repoHintWorkspace')
+        : t('dashboard.tools.repoHintNoWorkspace')
     );
     hint.style.marginTop = '4px';
     repoRow.append(hint);
@@ -245,22 +602,62 @@ function renderToolStatusCard(
   return card;
 }
 
-function renderWorkflowSummarySection(state: DashboardState): HTMLElement {
+function renderWorkflowSummarySection(
+  state: DashboardState,
+  vscode: VsCodeApi
+): HTMLElement {
   const section = el('div', 'card');
-  const heading = el('h2', undefined, 'Workflow Summary');
+  const heading = el('h2', undefined, t('dashboard.summary.title'));
   section.append(heading);
 
-  const grid = el('div', 'grid-2');
   const { workflowStats } = state;
 
+  if (workflowStats.total === 0) {
+    const box = el('div', 'info-box');
+    box.style.marginBottom = '0';
+    const emptyTitle = el('strong', undefined, t('dashboard.summary.emptyTitle'));
+    emptyTitle.style.display = 'block';
+    emptyTitle.style.marginBottom = '4px';
+    const emptyBody = el('p', 'muted', t('dashboard.summary.emptyBody'));
+    emptyBody.style.margin = '0 0 10px 0';
+
+    const btnRow = el('div', 'row');
+    const wizBtn = el('button', undefined, t('dashboard.summary.emptyCtaWizard'));
+    wizBtn.type = 'button';
+    wizBtn.addEventListener('click', () =>
+      execCommand(vscode, 'workflowStudio.wizardCI')
+    );
+    const newBtn = el('button', 'secondary', t('dashboard.summary.emptyCtaNew'));
+    newBtn.type = 'button';
+    newBtn.addEventListener('click', () =>
+      execCommand(vscode, 'workflowStudio.newWorkflow')
+    );
+    btnRow.append(wizBtn, newBtn);
+
+    box.append(emptyTitle, emptyBody, btnRow);
+    section.append(box);
+    return section;
+  }
+
+  const grid = el('div', 'grid-2');
+
   grid.append(
-    makeStatCard('Total Workflows', String(workflowStats.total)),
-    makeStatCard('Actions (.yml / .yaml)', String(workflowStats.actions)),
-    makeStatCard('Agentic (.md)', String(workflowStats.agentic)),
+    makeStatCard(t('dashboard.summary.total'), String(workflowStats.total)),
     makeStatCard(
-      'Agentic Lock Status',
+      t('dashboard.summary.actions'),
+      String(workflowStats.actions)
+    ),
+    makeStatCard(
+      t('dashboard.summary.agentic'),
+      String(workflowStats.agentic)
+    ),
+    makeStatCard(
+      t('dashboard.summary.lockStatus'),
       `${workflowStats.compiled} / ${workflowStats.agentic}`,
-      `${workflowStats.compiled} compiled · ${workflowStats.uncompiled} uncompiled`
+      t('dashboard.summary.lockSub', {
+        compiled: workflowStats.compiled,
+        uncompiled: workflowStats.uncompiled,
+      })
     )
   );
 
@@ -270,18 +667,18 @@ function renderWorkflowSummarySection(state: DashboardState): HTMLElement {
 
 function renderQuickActionsCard(vscode: VsCodeApi): HTMLElement {
   const card = el('div', 'card');
-  card.append(el('h2', undefined, 'Quick Actions'));
+  card.append(el('h2', undefined, t('dashboard.actions.title')));
 
   const row = el('div', 'row');
   for (const action of QUICK_ACTIONS) {
     const btn = el(
       'button',
       action.secondary ? 'secondary' : undefined,
-      action.label
+      t(action.labelKey)
     );
     btn.type = 'button';
     btn.addEventListener('click', () => {
-      vscode.postMessage({ type: 'execCommand', payload: action.command });
+      execCommand(vscode, action.command);
     });
     row.append(btn);
   }
@@ -290,22 +687,36 @@ function renderQuickActionsCard(vscode: VsCodeApi): HTMLElement {
   return card;
 }
 
-function renderRecentRunsCard(state: DashboardState): HTMLElement {
+function renderRecentRunsCard(
+  state: DashboardState,
+  vscode: VsCodeApi
+): HTMLElement {
   const card = el('div', 'card');
 
   const headerRow = el('div', 'row space-between');
   headerRow.style.marginBottom = '10px';
-  const heading = el('h2', undefined, 'Recent Runs (Last 10)');
+  const heading = el('h2', undefined, t('dashboard.runs.title'));
   heading.style.marginBottom = '0';
   headerRow.append(heading);
 
   if (state.runs.length > 0) {
     const statsRow = el('div', 'row');
     statsRow.append(
-      makeBadge(`Total: ${state.runStats.total}`),
-      makeBadge(`Success: ${state.runStats.success}`, 'ok'),
-      makeBadge(`Failure: ${state.runStats.failure}`, state.runStats.failure > 0 ? 'err' : undefined),
-      makeBadge(`Active: ${state.runStats.active}`, state.runStats.active > 0 ? 'warn' : undefined)
+      makeBadge(
+        t('dashboard.runs.statTotal', { count: state.runStats.total })
+      ),
+      makeBadge(
+        t('dashboard.runs.statSuccess', { count: state.runStats.success }),
+        'ok'
+      ),
+      makeBadge(
+        t('dashboard.runs.statFailure', { count: state.runStats.failure }),
+        state.runStats.failure > 0 ? 'err' : undefined
+      ),
+      makeBadge(
+        t('dashboard.runs.statActive', { count: state.runStats.active }),
+        state.runStats.active > 0 ? 'warn' : undefined
+      )
     );
     headerRow.append(statsRow);
   }
@@ -313,8 +724,7 @@ function renderRecentRunsCard(state: DashboardState): HTMLElement {
   card.append(headerRow);
 
   if (state.runs.length === 0) {
-    const message =
-      state.runsMessage ?? 'No recent workflow runs found for this repository.';
+    const message = state.runsMessage ?? t('dashboard.runs.emptyFallback');
     const banner = el(
       'div',
       state.toolStatus.ghInstalled && state.toolStatus.authenticated
@@ -322,15 +732,44 @@ function renderRecentRunsCard(state: DashboardState): HTMLElement {
         : 'banner',
       message
     );
-    banner.style.marginBottom = '0';
     card.append(banner);
+
+    const hint = el('p', 'muted', t('dashboard.runs.emptyHint'));
+    hint.style.margin = '0 0 10px 0';
+    card.append(hint);
+
+    const ctaRow = el('div', 'row');
+    if (state.workflowStats.total === 0) {
+      const setupBtn = el('button', 'secondary', t('dashboard.runs.ctaSetupCi'));
+      setupBtn.type = 'button';
+      setupBtn.addEventListener('click', () =>
+        execCommand(vscode, 'workflowStudio.wizardCI')
+      );
+      ctaRow.append(setupBtn);
+    } else if (state.toolStatus.ghInstalled && state.toolStatus.authenticated) {
+      const runBtn = el('button', 'secondary', t('dashboard.runs.ctaRun'));
+      runBtn.type = 'button';
+      runBtn.addEventListener('click', () =>
+        execCommand(vscode, 'workflowStudio.runWorkflow')
+      );
+      ctaRow.append(runBtn);
+    }
+    if (ctaRow.childElementCount > 0) {
+      card.append(ctaRow);
+    }
+
     return card;
   }
 
   const table = el('table');
   const thead = el('thead');
   const headRow = el('tr');
-  for (const col of ['Workflow', 'Branch', 'Status / Conclusion', 'Created']) {
+  for (const col of [
+    t('dashboard.runs.colWorkflow'),
+    t('dashboard.runs.colBranch'),
+    t('dashboard.runs.colStatus'),
+    t('dashboard.runs.colCreated'),
+  ]) {
     headRow.append(el('th', undefined, col));
   }
   thead.append(headRow);
@@ -368,7 +807,8 @@ function renderRecentRunsCard(state: DashboardState): HTMLElement {
 
 export function mountDashboardView(root: HTMLElement, vscode: VsCodeApi): void {
   let loading = true;
-  let currentState: DashboardState | undefined = vscode.getState<DashboardState>();
+  let currentState: DashboardStateWithWorkflows | undefined =
+    vscode.getState<DashboardStateWithWorkflows>();
   if (currentState) {
     loading = false;
   }
@@ -380,16 +820,22 @@ export function mountDashboardView(root: HTMLElement, vscode: VsCodeApi): void {
     header.style.marginBottom = '14px';
 
     const titleGroup = el('div');
-    const title = el('h1', undefined, 'GitHub Workflow Studio');
+    const title = el('h1', undefined, t('dashboard.title'));
     title.style.marginBottom = '2px';
     const subtitleText = currentState?.refreshedAt
-      ? `Last updated: ${formatTimestamp(currentState.refreshedAt)}`
-      : 'Overview of tools, workflows, and recent GitHub Actions runs';
+      ? t('dashboard.subtitleUpdated', {
+          time: formatTimestamp(currentState.refreshedAt),
+        })
+      : t('dashboard.subtitleOverview');
     const subtitle = el('div', 'muted', subtitleText);
     subtitle.style.fontSize = '0.88em';
     titleGroup.append(title, subtitle);
 
-    const refreshBtn = el('button', undefined, loading ? 'Refreshing...' : 'Refresh');
+    const refreshBtn = el(
+      'button',
+      undefined,
+      loading ? t('dashboard.refreshing') : t('common.refresh')
+    );
     refreshBtn.type = 'button';
     refreshBtn.disabled = loading;
     refreshBtn.addEventListener('click', () => {
@@ -401,18 +847,21 @@ export function mountDashboardView(root: HTMLElement, vscode: VsCodeApi): void {
     header.append(titleGroup, refreshBtn);
     root.append(header);
 
+    root.append(renderGetStartedCard(vscode));
+
     if (!currentState) {
       const loadingCard = el('div', 'card');
-      loadingCard.append(el('div', 'muted', 'Loading dashboard status...'));
+      loadingCard.append(el('div', 'muted', t('dashboard.loading')));
       root.append(loadingCard);
       return;
     }
 
     root.append(
+      renderSetupChecklistCard(currentState, vscode),
       renderToolStatusCard(currentState, vscode),
-      renderWorkflowSummarySection(currentState),
+      renderWorkflowSummarySection(currentState, vscode),
       renderQuickActionsCard(vscode),
-      renderRecentRunsCard(currentState)
+      renderRecentRunsCard(currentState, vscode)
     );
   };
 
@@ -421,7 +870,7 @@ export function mountDashboardView(root: HTMLElement, vscode: VsCodeApi): void {
     if (!msg || msg.type !== 'dashboard:state' || !msg.payload) {
       return;
     }
-    currentState = msg.payload as DashboardState;
+    currentState = msg.payload as DashboardStateWithWorkflows;
     loading = false;
     vscode.setState(currentState);
     render();

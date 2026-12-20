@@ -1,6 +1,6 @@
 # GitHub Workflow Studio
 
-Visual GUI inside VS Code for managing **GitHub Actions**, **GitHub Agentic Workflows (`gh-aw`)**, workflow runs & live logs, repository **Secrets / Variables / Environments / Rulesets**, and an integrated overview **Dashboard**.
+Guided visual GUI inside VS Code for **GitHub Actions CI/CD**, **GitHub Agentic Workflows (`gh-aw`)**, workflow runs & live logs, repository **Secrets / Variables / Environments / Rulesets**, and an integrated overview **Dashboard** — with full **English & Turkish** UI support.
 
 [Türkçe Dokümantasyon](#türkçe-dokümantasyon)
 
@@ -8,11 +8,25 @@ Visual GUI inside VS Code for managing **GitHub Actions**, **GitHub Agentic Work
 
 ## Features
 
+- **Step-by-Step Guided Wizards**:
+  - **CI Pipeline Wizard**: Auto-detects your project and scaffolds CI workflows across **8 languages/runtimes** (Node.js, Python, Go, Java Maven, Java Gradle, .NET, Rust, Docker-only) with configurable steps, matrix versions, triggers, and dependency caching.
+  - **CD Pipeline Wizard**: Guided deployment setup for **8 targets** (GitHub Pages, GHCR, Docker Hub, AWS S3, Azure Web App, Vercel, Netlify, SSH) with staging/production environments and optional approval gates.
+  - **Agentic Workflow (`gh-aw`) Wizard**: Create AI-powered workflows for Copilot, Claude, Codex, or Gemini with clear permission controls.
+  - **Branch Protection Wizard**: Apply **Solo**, **Team**, or **Strict** branch ruleset presets without digging through complex API flags.
+  - **Secrets Setup Wizard**: Step-by-step guide to creating repository or environment secrets safely.
+- **Beginner-Friendly Settings & Presets**:
+  - Plain-language cards and helpful tooltips for Secrets, Variables, Environments, and Rulesets.
+  - **Solo / Team / Strict** ruleset presets for instant branch protection setup.
+  - **Missing Secrets Lint with One-Click Fix**: Detects `${{ secrets.NAME }}` references missing from your repository/environment and lets you add them in one click.
+- **English & Turkish UI Localization**: Complete bilingual interface across commands, sidebar views, wizards, settings, and dashboard (`en` / `tr`).
 - **Actions Visual Editor**: Inspect, create, and edit `.github/workflows/*.yml` / `.yaml` workflows visually without memorizing every YAML field.
-- **Agentic Workflows (`gh-aw`) Editor & CLI Integration**: Create and edit `.github/workflows/*.md` agentic workflows, compile lock files (`.lock.yml`), check `gh-aw` status, and inspect agentic logs and audits.
+- **Agentic Workflows (`gh-aw`) Editor & CLI Integration**: Create and edit `.github/workflows/*.md` agentic workflows, compile `.lock.yml` files, check `gh-aw` status, and inspect agentic logs and audits.
 - **Runs & Live Logs**: Browse workflow runs in the sidebar, trigger workflows, view run logs, rerun jobs, and cancel active runs.
-- **Secrets, Variables, Environments & Rulesets**: Manage repository and environment secrets, variables, deployment environments, and branch/tag rulesets with secret reference linting (`${{ secrets.NAME }}`).
-- **Dashboard**: Unified overview of `gh` / `gh-aw` installation & authentication status, detected repository slug, workflow summary counts (Actions vs. Agentic, compiled vs. uncompiled), quick action buttons, and the last 10 workflow runs.
+- **Dashboard**: Unified overview of `gh` / `gh-aw` installation & authentication status, detected repository slug, workflow summary counts, quick guided wizard buttons, and the last 10 workflow runs.
+
+## Screenshots
+
+> *Screenshots coming soon — preview cards for the Guided Setup Wizards, Visual Workflow Editor, Beginner-Friendly Settings & Presets, and Dashboard will be added here after marketplace screenshots are captured.*
 
 ## Requirements
 
@@ -31,14 +45,14 @@ Visual GUI inside VS Code for managing **GitHub Actions**, **GitHub Agentic Work
    npm run build
    npm run package
    ```
-   This generates a `.vsix` file (for example `gh-workflow-studio-0.0.1.vsix`) in the project root.
+   This generates a `.vsix` file (for example `gh-workflow-studio-0.1.0.vsix`) in the project root.
 2. Open the **Extensions** view in VS Code (`Ctrl+Shift+X` / `Cmd+Shift+X`).
 3. Click the `...` (**Views and More Actions**) menu at the top right of the Extensions panel and select **Install from VSIX...**.
 4. Choose the generated `.vsix` file and reload the editor if prompted.
 
 Alternatively, install from the terminal:
 ```bash
-code --install-extension gh-workflow-studio-0.0.1.vsix
+code --install-extension gh-workflow-studio-0.1.0.vsix
 ```
 
 ## Development Scripts
@@ -59,45 +73,35 @@ code --install-extension gh-workflow-studio-0.0.1.vsix
 
 ## Publishing
 
-Before publishing, update `"publisher"` (and optionally `"version"`, `"repository"`, etc.) in `package.json`.
-
-### 1. VS Code Marketplace
-
-1. Create a free [Azure DevOps](https://dev.azure.com) organization.
-2. Create a Publisher ID in the [Visual Studio Marketplace Manage Publishers](https://marketplace.visualstudio.com/manage) portal matching `"publisher"` in `package.json`.
-3. In Azure DevOps, create a **Personal Access Token (PAT)** with **All accessible organizations** and **Marketplace → Manage** scope.
-4. Build and publish with `@vscode/vsce`:
-   ```bash
-   npm run build
-   npx @vscode/vsce login <your-publisher-id>
-   npx @vscode/vsce publish
-   ```
-
-### 2. Open VSX Registry (Antigravity, Cursor, VSCodium)
-
-1. Sign in to [open-vsx.org](https://open-vsx.org) with a free Eclipse Foundation account and accept the Open VSX Publisher Agreement.
-2. Generate an **Access Token** under your Open VSX profile settings.
-3. Create your publisher namespace once and publish:
-   ```bash
-   npm run build
-   npm run package
-   npx ovsx create-namespace <your-publisher-id> -p <your-open-vsx-token>
-   npx ovsx publish gh-workflow-studio-0.0.1.vsix -p <your-open-vsx-token>
-   ```
+For complete step-by-step instructions on publishing to **VS Code Marketplace**, **Open VSX Registry** (Antigravity, Cursor, VSCodium), and setting up automated tag-based releases with `.github/workflows/release.yml`, see [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 ---
 
 ## Türkçe Dokümantasyon
 
-**GitHub Workflow Studio**; VS Code içinde **GitHub Actions**, **GitHub Agentic Workflows (`gh-aw`)**, iş akışı çalıştırmaları (Runs) ve canlı günlükler, depo **Secrets / Variables / Environments / Rulesets** yönetimi ve birleşik bir **Dashboard** sunan görsel bir eklentidir.
+**GitHub Workflow Studio**; VS Code içinde **GitHub Actions CI/CD**, **GitHub Agentic Workflows (`gh-aw`)**, iş akışı çalıştırmaları (Runs) ve canlı günlükler, depo **Secrets / Variables / Environments / Rulesets** yönetimi ve birleşik bir **Dashboard** sunan — tam **Türkçe ve İngilizce** arayüz destekli — rehberli bir görsel eklentidir.
 
 ### Özellikler
 
+- **Adım Adım Rehberli Kurulum Sihirbazları (Guided Wizards)**:
+  - **CI Pipeline Sihirbazı**: Projenizi otomatik algılar ve **8 dil/çalışma zamanı** için (Node.js, Python, Go, Java Maven, Java Gradle, .NET, Rust, Docker-only) adımlar, sürüm matrisi, tetikleyiciler ve önbellekleme içeren CI iş akışı oluşturur.
+  - **CD Pipeline Sihirbazı**: **8 dağıtım hedefi** için (GitHub Pages, GHCR, Docker Hub, AWS S3, Azure Web App, Vercel, Netlify, SSH) staging/production ortamları ve onay kapılarıyla dağıtım iş akışı hazırlar.
+  - **Agentic Workflow (`gh-aw`) Sihirbazı**: Copilot, Claude, Codex veya Gemini motorlarıyla çalışan yapay zeka iş akışlarını güvenli izin seçenekleriyle oluşturur.
+  - **Dal Koruma (Branch Protection) Sihirbazı**: Karmaşık ayarlar arasında kaybolmadan **Solo**, **Team** veya **Strict** hazır şablonlarıyla ana dalınızı koruyun.
+  - **Secrets (Gizli Anahtar) Sihirbazı**: Depo veya ortam gizli anahtarlarını güvenli şekilde eklemek için adım adım rehberlik sunar.
+- **Yeni Başlayan Dostu Ayarlar ve Hazır Şablonlar (Presets)**:
+  - Secrets, Variables, Environments ve Rulesets için sade, anlaşılır açıklamalı kartlar ve ipucu (tooltip) metinleri.
+  - Tek tıkla uygulanabilen **Solo / Team / Strict** dal koruma şablonları.
+  - **Eksik Secret Denetimi (Missing Secrets Lint) ve Tek Tıkla Düzeltme**: İş akışlarında kullanılan ancak depoda tanımlı olmayan `${{ secrets.NAME }}` referanslarını yakalar ve tek tıkla eklemenizi sağlar.
+- **Türkçe ve İngilizce Arayüz Yerelleştirmesi**: Komutlar, yan panel görünümleri, sihirbazlar, ayarlar ve kontrol paneli dahil eksiksiz iki dilli deneyim.
 - **Actions Görsel Düzenleyici**: `.github/workflows/*.yml` / `.yaml` dosyalarını görsel arayüzle oluşturun ve düzenleyin.
 - **Agentic Workflows (`gh-aw`) Düzenleyici ve CLI Entegrasyonu**: `.github/workflows/*.md` agentic iş akışlarını düzenleyin, `.lock.yml` derlemesi yapın, `gh-aw` durumunu kontrol edin ve audit/günlükleri inceleyin.
 - **Runs ve Canlı Günlükler**: Çalıştırmaları yan panelden izleyin, iş akışlarını tetikleyin, günlükleri görüntüleyin, yeniden çalıştırın veya aktif çalıştırmaları iptal edin.
-- **Secrets, Variables, Environments ve Rulesets**: Depo ve ortam gizli anahtarlarını (secrets), değişkenleri, deployment ortamlarını ve dal/etiket kurallarını (rulesets) yönetin; eksik `${{ secrets.NAME }}` referansları için lint kontrolü yapın.
-- **Dashboard**: `gh` CLI ve `gh-aw` eklenti kurulum/kimlik doğrulama durumunu, algılanan depo adını, Actions ve Agentic iş akışı istatistiklerini (derlenmiş / derlenmemiş), hızlı eylem düğmelerini ve son 10 çalıştırmayı tek ekranda görün.
+- **Dashboard**: `gh` CLI ve `gh-aw` kurulum/kimlik doğrulama durumunu, algılanan depo adını, iş akışı istatistiklerini, hızlı sihirbaz düğmelerini ve son 10 çalıştırmayı tek ekranda görün.
+
+### Ekran Görüntüleri (Screenshots)
+
+> *Ekran görüntüleri yakında eklenecektir — Adım Adım Kurulum Sihirbazları, Görsel İş Akışı Düzenleyici, Başlangıç Dostu Ayarlar & Şablonlar ve Dashboard görselleri mağaza yayınıyla birlikte buraya eklenecektir.*
 
 ### Gereksinimler
 
@@ -116,14 +120,14 @@ Before publishing, update `"publisher"` (and optionally `"version"`, `"repositor
    npm run build
    npm run package
    ```
-   Bu işlem proje kök dizininde bir `.vsix` paketi (ör. `gh-workflow-studio-0.0.1.vsix`) oluşturur.
+   Bu işlem proje kök dizininde bir `.vsix` paketi (ör. `gh-workflow-studio-0.1.0.vsix`) oluşturur.
 2. VS Code'da **Extensions (Eklentiler)** görünümünü açın (`Ctrl+Shift+X` / `Cmd+Shift+X`).
 3. Sağ üstteki `...` (**Views and More Actions**) menüsüne tıklayıp **Install from VSIX...** seçeneğini seçin.
 4. Oluşturulan `.vsix` dosyasını seçin ve istenirse editörü yeniden yükleyin.
 
 Alternatif olarak terminalden kurabilirsiniz:
 ```bash
-code --install-extension gh-workflow-studio-0.0.1.vsix
+code --install-extension gh-workflow-studio-0.1.0.vsix
 ```
 
 ### Geliştirme Komutları
@@ -144,28 +148,4 @@ code --install-extension gh-workflow-studio-0.0.1.vsix
 
 ### Yayınlama (Publishing)
 
-Yayınlamadan önce `package.json` içindeki `"publisher"` alanını (ve gerekirse `"version"` bilgisini) güncelleyin.
-
-#### 1. VS Code Marketplace
-
-1. Ücretsiz bir [Azure DevOps](https://dev.azure.com) organizasyonu oluşturun.
-2. [Visual Studio Marketplace Manage Publishers](https://marketplace.visualstudio.com/manage) portalında `package.json` içindeki `"publisher"` ile eşleşen bir Publisher ID oluşturun.
-3. Azure DevOps üzerinde **All accessible organizations** ve **Marketplace → Manage** yetkisine sahip bir **Personal Access Token (PAT)** üretin.
-4. `@vscode/vsce` ile derleyip yayınlayın:
-   ```bash
-   npm run build
-   npx @vscode/vsce login <publisher-id>
-   npx @vscode/vsce publish
-   ```
-
-#### 2. Open VSX Registry (Antigravity, Cursor, VSCodium)
-
-1. Ücretsiz bir Eclipse Foundation hesabıyla [open-vsx.org](https://open-vsx.org) adresine giriş yapın ve Open VSX Publisher Agreement sözleşmesini onaylayın.
-2. Open VSX profil ayarlarından bir **Access Token** oluşturun.
-3. Namespace oluşturup `.vsix` paketini yayınlayın:
-   ```bash
-   npm run build
-   npm run package
-   npx ovsx create-namespace <publisher-id> -p <open-vsx-token>
-   npx ovsx publish gh-workflow-studio-0.0.1.vsix -p <open-vsx-token>
-   ```
+**VS Code Marketplace**, **Open VSX Registry** (Antigravity, Cursor, VSCodium) ve `.github/workflows/release.yml` ile otomatik etiket tabanlı sürüm yayınlama adımlarının tamamı için [docs/PUBLISHING.md](docs/PUBLISHING.md) rehberine göz atın.

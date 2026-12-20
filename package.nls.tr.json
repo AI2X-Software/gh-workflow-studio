@@ -27,5 +27,19 @@
   "command.agenticLogs": "Workflow Studio: Agentic Log ve Denetim",
   "command.manageSecrets": "Workflow Studio: Gizli Anahtarları (Secrets) Yönet",
   "command.manageRulesets": "Workflow Studio: Dal Kurallarını (Rulesets) Yönet",
-  "command.openSettings": "Workflow Studio: Depo Ayarlarını Aç"
+  "command.openSettings": "Workflow Studio: Depo Ayarlarını Aç",
+  "walkthrough.title": "GitHub Workflow Studio ile Başlayın",
+  "walkthrough.description": "YAML ezberlemeden adım adım CI/CD pipeline, dal koruma, secrets ve AI agentic workflow kurulumunu tamamlayın.",
+  "walkthrough.step.installGh.title": "GitHub CLI kurun ve giriş yapın",
+  "walkthrough.step.installGh.description": "Reponuza bağlanmak için gh aracını kurup gh auth login çalıştırın.",
+  "walkthrough.step.createCI.title": "CI pipeline oluşturun",
+  "walkthrough.step.createCI.description": "Projenizi otomatik algılayıp adım adım test ve build kontrolleri ekleyin.",
+  "walkthrough.step.createCD.title": "CD pipeline oluşturun",
+  "walkthrough.step.createCD.description": "GitHub Pages, Docker, AWS, Azure, Vercel, Netlify veya SSH için otomatik yayın kurun.",
+  "walkthrough.step.protectBranch.title": "Ana dalınızı (main) koruyun",
+  "walkthrough.step.protectBranch.description": "Tek tıkla Solo, Team veya Strict güvenlik kuralları uygulayın.",
+  "walkthrough.step.addSecrets.title": "Şifreli gizli anahtarları (secrets) ekleyin",
+  "walkthrough.step.addSecrets.description": "API anahtarlarını ve token'ları stdin üzerinden güvenle kaydedin.",
+  "walkthrough.step.agentic.title": "Bir AI agentic workflow deneyin",
+  "walkthrough.step.agentic.description": "Issue triage, PR inceleme veya günlük özet için gh-aw Markdown iş akışı ekleyin."
 }
