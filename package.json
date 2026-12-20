@@ -1,0 +1,197 @@
+{
+  "name": "gh-workflow-studio",
+  "displayName": "GitHub Workflow Studio",
+  "description": "Visual GUI for GitHub Actions, GitHub Agentic Workflows (gh-aw), runs, secrets, variables, environments, and rulesets.",
+  "version": "0.0.1",
+  "publisher": "local-dev",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "SCM Providers"
+  ],
+  "activationEvents": [
+    "workspaceContains:.github/workflows",
+    "onView:workflowStudio.workflows",
+    "onView:workflowStudio.runs",
+    "onView:workflowStudio.settings",
+    "onCommand:workflowStudio.openDashboard",
+    "onCommand:workflowStudio.newWorkflow"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "workflowStudio",
+          "title": "Workflow Studio",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "workflowStudio": [
+        {
+          "id": "workflowStudio.workflows",
+          "name": "Workflows"
+        },
+        {
+          "id": "workflowStudio.runs",
+          "name": "Runs"
+        },
+        {
+          "id": "workflowStudio.settings",
+          "name": "Settings"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "workflowStudio.refresh",
+        "title": "Workflow Studio: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "workflowStudio.openDashboard",
+        "title": "Workflow Studio: Open Dashboard",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "workflowStudio.newWorkflow",
+        "title": "Workflow Studio: New Actions Workflow",
+        "icon": "$(add)"
+      },
+      {
+        "command": "workflowStudio.newAgenticWorkflow",
+        "title": "Workflow Studio: New Agentic Workflow (gh-aw)",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "workflowStudio.openEditor",
+        "title": "Workflow Studio: Open Visual Editor",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "workflowStudio.runWorkflow",
+        "title": "Workflow Studio: Run Workflow",
+        "icon": "$(play)"
+      },
+      {
+        "command": "workflowStudio.viewLogs",
+        "title": "Workflow Studio: View Run Logs",
+        "icon": "$(output)"
+      },
+      {
+        "command": "workflowStudio.rerunWorkflow",
+        "title": "Workflow Studio: Rerun Workflow",
+        "icon": "$(debug-rerun)"
+      },
+      {
+        "command": "workflowStudio.cancelRun",
+        "title": "Workflow Studio: Cancel Run",
+        "icon": "$(stop-circle)"
+      },
+      {
+        "command": "workflowStudio.compileAgentic",
+        "title": "Workflow Studio: Compile Agentic Workflow",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "workflowStudio.agenticStatus",
+        "title": "Workflow Studio: Check Agentic Status",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "workflowStudio.agenticLogs",
+        "title": "Workflow Studio: Agentic Logs & Audit",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "workflowStudio.manageSecrets",
+        "title": "Workflow Studio: Manage Secrets",
+        "icon": "$(key)"
+      },
+      {
+        "command": "workflowStudio.manageRulesets",
+        "title": "Workflow Studio: Manage Rulesets",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "workflowStudio.openSettings",
+        "title": "Workflow Studio: Open Repository Settings",
+        "icon": "$(settings-gear)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "workflowStudio.newWorkflow",
+          "when": "view == workflowStudio.workflows",
+          "group": "navigation@1"
+        },
+        {
+          "command": "workflowStudio.openDashboard",
+          "when": "view == workflowStudio.workflows",
+          "group": "navigation@2"
+        },
+        {
+          "command": "workflowStudio.refresh",
+          "when": "view == workflowStudio.workflows || view == workflowStudio.runs || view == workflowStudio.settings",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "workflowStudio.openEditor",
+          "when": "view == workflowStudio.workflows && (viewItem == actionsWorkflow || viewItem == agenticWorkflow)",
+          "group": "inline@1"
+        },
+        {
+          "command": "workflowStudio.runWorkflow",
+          "when": "view == workflowStudio.workflows && (viewItem == actionsWorkflow || viewItem == agenticWorkflow)",
+          "group": "inline@2"
+        },
+        {
+          "command": "workflowStudio.compileAgentic",
+          "when": "view == workflowStudio.workflows && viewItem == agenticWorkflow",
+          "group": "inline@3"
+        },
+        {
+          "command": "workflowStudio.viewLogs",
+          "when": "view == workflowStudio.runs && viewItem == workflowRun",
+          "group": "inline@1"
+        },
+        {
+          "command": "workflowStudio.rerunWorkflow",
+          "when": "view == workflowStudio.runs && viewItem == workflowRun",
+          "group": "inline@2"
+        },
+        {
+          "command": "workflowStudio.cancelRun",
+          "when": "view == workflowStudio.runs && viewItem == workflowRunActive",
+          "group": "inline@3"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
