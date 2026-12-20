@@ -13,14 +13,14 @@ Bu rehber, **GitHub Workflow Studio** eklentisini **VS Code Marketplace** ve **O
 
 ### Adım 1: GitHub Deposu Oluşturun ve Projeyi Gönderin
 
-1. GitHub üzerinde yeni bir depo oluşturun (ör. `https://github.com/<kullanici-adiniz>/gh-workflow-studio`).
+1. GitHub üzerinde yeni bir depo oluşturun (ör. `https://github.com/AI2X-Software/gh-workflow-studio`).
 2. Yerel projeyi Git deposuna bağlayıp gönderin:
    ```bash
    git init
    git add .
    git commit -m "chore: initial release prep"
    git branch -M main
-   git remote add origin https://github.com/<kullanici-adiniz>/gh-workflow-studio.git
+   git remote add origin https://github.com/AI2X-Software/gh-workflow-studio.git
    git push -u origin main
    ```
 
@@ -48,9 +48,9 @@ VS Code Marketplace yayınlama işlemleri için Azure DevOps üzerinden bir Pers
 Yayınlamadan önce `package.json` dosyasındaki meta verileri kendi bilgilerinizle güncelleyin:
 
 - `"publisher"`: Adım 3'te oluşturduğunuz Publisher ID (ör. `"adiniz-dev"`)
-- `"repository"`: GitHub depo adresiniz (ör. `{ "type": "git", "url": "https://github.com/<kullanici-adiniz>/gh-workflow-studio.git" }`)
-- `"bugs"`: Sorun bildirim bağlantısı (ör. `{ "url": "https://github.com/<kullanici-adiniz>/gh-workflow-studio/issues" }`)
-- `"homepage"`: Proje ana sayfası (ör. `"https://github.com/<kullanici-adiniz>/gh-workflow-studio#readme"`)
+- `"repository"`: GitHub depo adresiniz (ör. `{ "type": "git", "url": "https://github.com/AI2X-Software/gh-workflow-studio.git" }`)
+- `"bugs"`: Sorun bildirim bağlantısı (ör. `{ "url": "https://github.com/AI2X-Software/gh-workflow-studio/issues" }`)
+- `"homepage"`: Proje ana sayfası (ör. `"https://github.com/AI2X-Software/gh-workflow-studio#readme"`)
 
 ### Adım 5: VS Code Marketplace'e Yayınlayın
 
@@ -58,7 +58,7 @@ Proje kök dizininde derleme yapıp `vsce` ile giriş yapın ve yayınlayın:
 
 ```bash
 npm run build
-npx vsce login <publisher-id>
+npx vsce login ai2x
 npx vsce publish
 ```
 
@@ -72,7 +72,7 @@ npx vsce publish
 4. Publisher namespace'ini ilk seferde bir kez oluşturup eklentiyi yayınlayın:
    ```bash
    npm run build
-   npx ovsx create-namespace <publisher-id> -p <OPEN_VSX_TOKEN>
+   npx ovsx create-namespace ai2x -p <OPEN_VSX_TOKEN>
    npx ovsx publish -p <OPEN_VSX_TOKEN>
    ```
 
@@ -106,14 +106,14 @@ Projede `.github/workflows/release.yml` iş akışı hazırdır (`v*` etiketleri
 
 ### Step 1: Create a GitHub Repository and Push the Project
 
-1. Create a new repository on GitHub (for example, `https://github.com/<your-username>/gh-workflow-studio`).
+1. Create a new repository on GitHub (for example, `https://github.com/AI2X-Software/gh-workflow-studio`).
 2. Initialize Git (if not already initialized) and push your project:
    ```bash
    git init
    git add .
    git commit -m "chore: initial release prep"
    git branch -M main
-   git remote add origin https://github.com/<your-username>/gh-workflow-studio.git
+   git remote add origin https://github.com/AI2X-Software/gh-workflow-studio.git
    git push -u origin main
    ```
 
@@ -141,9 +141,9 @@ Publishing to the VS Code Marketplace requires a Personal Access Token (PAT) fro
 Before publishing, update these fields in `package.json`:
 
 - `"publisher"`: The Publisher ID created in Step 3
-- `"repository"`: Your GitHub repository URL (e.g. `{ "type": "git", "url": "https://github.com/<your-username>/gh-workflow-studio.git" }`)
-- `"bugs"`: Your issue tracker URL (e.g. `{ "url": "https://github.com/<your-username>/gh-workflow-studio/issues" }`)
-- `"homepage"`: Your project homepage (e.g. `"https://github.com/<your-username>/gh-workflow-studio#readme"`)
+- `"repository"`: Your GitHub repository URL (e.g. `{ "type": "git", "url": "https://github.com/AI2X-Software/gh-workflow-studio.git" }`)
+- `"bugs"`: Your issue tracker URL (e.g. `{ "url": "https://github.com/AI2X-Software/gh-workflow-studio/issues" }`)
+- `"homepage"`: Your project homepage (e.g. `"https://github.com/AI2X-Software/gh-workflow-studio#readme"`)
 
 ### Step 5: Publish to VS Code Marketplace
 
@@ -151,11 +151,11 @@ Build the extension, authenticate `vsce`, and publish:
 
 ```bash
 npm run build
-npx vsce login <publisher>
+npx vsce login ai2x
 npx vsce publish
 ```
 
-> `npx vsce login <publisher>` will prompt you for the Azure DevOps PAT created in Step 2.
+> `npx vsce login ai2x` will prompt you for the Azure DevOps PAT created in Step 2.
 
 ### Step 6: Publish to Open VSX Registry (Antigravity, Cursor, VSCodium)
 
@@ -165,7 +165,7 @@ npx vsce publish
 4. Create your publisher namespace once and publish:
    ```bash
    npm run build
-   npx ovsx create-namespace <publisher> -p <TOKEN>
+   npx ovsx create-namespace ai2x -p <TOKEN>
    npx ovsx publish -p <TOKEN>
    ```
 

@@ -3,7 +3,7 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "version": "0.1.0",
-  "publisher": "local-dev",
+  "publisher": "ai2x",
   "icon": "resources/icon.png",
   "license": "MIT",
   "galleryBanner": {
@@ -12,12 +12,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/OWNER/gh-workflow-studio.git"
+    "url": "https://github.com/AI2X-Software/gh-workflow-studio.git"
   },
   "bugs": {
-    "url": "https://github.com/OWNER/gh-workflow-studio/issues"
+    "url": "https://github.com/AI2X-Software/gh-workflow-studio/issues"
   },
-  "homepage": "https://github.com/OWNER/gh-workflow-studio#readme",
+  "homepage": "https://github.com/AI2X-Software/gh-workflow-studio#readme",
   "keywords": [
     "github actions",
     "ci",
