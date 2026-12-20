@@ -17,6 +17,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      HAS_VSCE_PAT: ${{ secrets.VSCE_PAT != '' }}
+      HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,21 +42,18 @@ jobs:
       - name: Build extension
         run: npm run build
 
-      - name: Package VSIX
-        run: npm run package
-
       - name: Publish to VS Code Marketplace (Trusted Publishing OIDC)
-        if: ${{ secrets.VSCE_PAT == '' }}
-        run: npx --yes @vscode/vsce@^4 publish --oidc --no-dependencies
+        if: env.HAS_VSCE_PAT != 'true'
+        run: npx vsce publish --oidc --no-dependencies
 
-      - name: Publish to VS Code Marketplace (Legacy PAT fallback)
-        if: ${{ secrets.VSCE_PAT != '' }}
-        run: npx --yes @vscode/vsce@^4 publish --no-dependencies -p "${VSCE_PAT}"
+      - name: Publish to VS Code Marketplace (PAT fallback)
+        if: env.HAS_VSCE_PAT == 'true'
+        run: npx vsce publish --no-dependencies -p "${VSCE_PAT}"
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Publish to Open VSX Registry
-        if: ${{ secrets.OVSX_PAT != '' }}
+        if: env.HAS_OVSX_PAT == 'true'
         run: npx --yes ovsx publish --no-dependencies -p "${OVSX_PAT}"
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
