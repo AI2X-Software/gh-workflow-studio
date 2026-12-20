@@ -74,6 +74,11 @@
         "icon": "$(edit)"
       },
       {
+        "command": "workflowStudio.openAgenticEditor",
+        "title": "Workflow Studio: Open Agentic Workflow Editor",
+        "icon": "$(edit)"
+      },
+      {
         "command": "workflowStudio.runWorkflow",
         "title": "Workflow Studio: Run Workflow",
         "icon": "$(play)"
@@ -160,7 +165,7 @@
         },
         {
           "command": "workflowStudio.viewLogs",
-          "when": "view == workflowStudio.runs && viewItem == workflowRun",
+          "when": "view == workflowStudio.runs && (viewItem == workflowRun || viewItem == workflowRunActive)",
           "group": "inline@1"
         },
         {

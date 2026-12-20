@@ -1,8 +1,17 @@
 import * as vscode from 'vscode';
-import { register as registerWorkflows } from './modules/workflows';
+import {
+  register as registerWorkflows,
+  refresh as refreshWorkflows,
+} from './modules/workflows';
 import { register as registerAgentic } from './modules/agentic';
-import { register as registerRuns } from './modules/runs';
-import { register as registerSettings } from './modules/settings';
+import {
+  register as registerRuns,
+  refresh as refreshRuns,
+} from './modules/runs';
+import {
+  register as registerSettings,
+  refresh as refreshSettings,
+} from './modules/settings';
 import { register as registerDashboard } from './modules/dashboard';
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -11,6 +20,14 @@ export function activate(context: vscode.ExtensionContext): void {
   registerRuns(context);
   registerSettings(context);
   registerDashboard(context);
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('workflowStudio.refresh', () => {
+      refreshWorkflows();
+      refreshRuns();
+      refreshSettings();
+    })
+  );
 }
 
 export function deactivate(): void {
