@@ -8,6 +8,8 @@ export interface WebviewHostOptions {
   title: string;
   /** Passed to dist/webview.js via data-view attribute */
   view: string;
+  /** Passed to dist/webview.js via data-lang attribute (defaults to vscode.env.language) */
+  lang?: string;
   column?: vscode.ViewColumn;
   onMessage?: (
     msg: WebviewMessage,
@@ -35,6 +37,7 @@ export function createWebviewPanel(options: WebviewHostOptions): vscode.WebviewP
     vscode.Uri.joinPath(options.extensionUri, 'dist', 'webview.js')
   );
   const nonce = createNonce();
+  const lang = options.lang ?? vscode.env.language ?? 'en';
   const csp = [
     "default-src 'none'",
     `style-src ${panel.webview.cspSource} 'unsafe-inline'`,
@@ -181,10 +184,66 @@ export function createWebviewPanel(options: WebviewHostOptions): vscode.WebviewP
       border-color: var(--vscode-inputValidation-infoBorder, #3794ff);
       background: var(--vscode-inputValidation-infoBackground, rgba(55,148,255,0.15));
     }
+    .info-box {
+      border-left: 3px solid var(--vscode-focusBorder, var(--vscode-button-background));
+      background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+      padding: 10px 12px;
+      border-radius: 0 4px 4px 0;
+      margin-bottom: 12px;
+    }
+    .helper {
+      display: block;
+      font-size: 0.85em;
+      color: var(--vscode-descriptionForeground);
+      margin-top: 2px;
+    }
+    .tip-icon {
+      display: inline-block;
+      margin-left: 4px;
+      cursor: help;
+      color: var(--vscode-descriptionForeground);
+      font-weight: 400;
+    }
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .choice-card {
+      background: var(--vscode-sideBar-background, var(--vscode-editorWidget-background));
+      border: 2px solid var(--vscode-panel-border, var(--vscode-widget-border));
+      border-radius: 6px;
+      padding: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--vscode-foreground);
+    }
+    .choice-card:hover {
+      border-color: var(--vscode-focusBorder, var(--vscode-button-background));
+    }
+    .choice-card.selected {
+      border-color: var(--vscode-focusBorder, var(--vscode-button-background));
+      background: var(--vscode-list-activeSelectionBackground, rgba(55,148,255,0.18));
+      color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+    }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--vscode-panel-border, rgba(128,128,128,0.3));
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 8px 0 14px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--vscode-progressBar-background, var(--vscode-button-background));
+      transition: width 0.2s ease;
+    }
   </style>
 </head>
 <body>
-  <div id="app" data-view="${escapeHtml(options.view)}">Loading...</div>
+  <div id="app" data-view="${escapeHtml(options.view)}" data-lang="${escapeHtml(lang)}">Loading...</div>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

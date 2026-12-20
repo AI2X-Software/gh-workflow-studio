@@ -1,8 +1,10 @@
+import { setLang } from './i18n';
 import { mountWorkflowsView } from './views/workflows';
 import { mountAgenticView } from './views/agentic';
 import { mountRunsView } from './views/runs';
 import { mountSettingsView } from './views/settings';
 import { mountDashboardView } from './views/dashboard';
+import { mountWizardView } from './views/wizard';
 
 export interface VsCodeApi {
   postMessage(message: { type: string; payload?: unknown }): void;
@@ -16,6 +18,7 @@ const vscode = acquireVsCodeApi();
 const root = document.getElementById('app');
 
 if (root) {
+  setLang(root.dataset.lang);
   const view = root.dataset.view ?? 'dashboard';
   switch (view) {
     case 'workflows':
@@ -29,6 +32,9 @@ if (root) {
       break;
     case 'settings':
       mountSettingsView(root, vscode);
+      break;
+    case 'wizard':
+      mountWizardView(root, vscode);
       break;
     case 'dashboard':
     default:

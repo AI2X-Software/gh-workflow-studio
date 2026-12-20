@@ -13,6 +13,7 @@ import {
   refresh as refreshSettings,
 } from './modules/settings';
 import { register as registerDashboard } from './modules/dashboard';
+import { register as registerWizards } from './modules/wizards';
 
 export function activate(context: vscode.ExtensionContext): void {
   registerWorkflows(context);
@@ -20,6 +21,7 @@ export function activate(context: vscode.ExtensionContext): void {
   registerRuns(context);
   registerSettings(context);
   registerDashboard(context);
+  registerWizards(context);
 
   context.subscriptions.push(
     vscode.commands.registerCommand('workflowStudio.refresh', () => {
